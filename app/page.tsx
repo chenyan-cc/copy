@@ -6,33 +6,47 @@ import InspirationTab from '@/components/tabs/inspiration-tab';
 import GenerateTab from '@/components/tabs/generate-tab';
 import AssetsTab from '@/components/tabs/assets-tab';
 import CanvasTab from '@/components/tabs/canvas-tab';
+import HistoryPanel from '@/components/history-panel';
 import LoginModal from '@/components/login-modal';
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState<'inspiration' | 'generate' | 'assets' | 'canvas'>('inspiration');
   const [showLogin, setShowLogin] = useState(false);
+  const [historyExpanded, setHistoryExpanded] = useState(false);
 
   const handleSidebarClick = (item: string) => {
     switch (item) {
       case '灵感':
         setActiveTab('inspiration');
+        setHistoryExpanded(false);
         break;
       case '生成':
         setActiveTab('generate');
+        setHistoryExpanded(true);
         break;
       case '资产':
         setActiveTab('assets');
+        setHistoryExpanded(false);
         break;
       case '画布':
         setActiveTab('canvas');
+        setHistoryExpanded(false);
         break;
     }
+  };
+
+  const handleToggleHistory = () => {
+    setHistoryExpanded(!historyExpanded);
+  };
+
+  const handleNavigateToAssets = () => {
+    setActiveTab('assets');
   };
 
   return (
     <div className="app-root">
       <div className="dreamina-container">
-        {/* Sidebar */}
+        {/* Sidebar - narrow icon bar */}
         <Sidebar
           activeItem={
             activeTab === 'inspiration' ? '灵感' :
@@ -41,14 +55,27 @@ export default function Home() {
           }
           onItemClick={handleSidebarClick}
           onLoginClick={() => setShowLogin(true)}
+          onToggleHistory={handleToggleHistory}
+          historyExpanded={historyExpanded}
         />
 
-        {/* Main Content */}
-        <div className="main-content">
-          {activeTab === 'inspiration' && <InspirationTab />}
-          {activeTab === 'generate' && <GenerateTab />}
-          {activeTab === 'assets' && <AssetsTab />}
-          {activeTab === 'canvas' && <CanvasTab />}
+        {/* Main Content Area */}
+        <div className="flex flex-1 h-full overflow-hidden">
+          {/* History Panel - only for generate tab */}
+          {activeTab === 'generate' && historyExpanded && (
+            <HistoryPanel
+              onCollapse={() => setHistoryExpanded(false)}
+              onNewChat={() => {}}
+            />
+          )}
+
+          {/* Tab Content */}
+          <div className="flex-1 h-full overflow-hidden">
+            {activeTab === 'inspiration' && <InspirationTab />}
+            {activeTab === 'generate' && <GenerateTab onNavigateToAssets={handleNavigateToAssets} />}
+            {activeTab === 'assets' && <AssetsTab />}
+            {activeTab === 'canvas' && <CanvasTab />}
+          </div>
         </div>
       </div>
 

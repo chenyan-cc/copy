@@ -59,9 +59,11 @@ export interface GenerationComponentProps {
   variant?: 'full' | 'compact'; // full: 带标题的完整版, compact: 底部固定的简化版
   expanded?: boolean; // For compact variant: whether the input area is expanded
   onExpandedChange?: (expanded: boolean) => void; // Callback when compact expand/collapse
+  placeholder?: string; // Custom placeholder text for the input
+  showTitle?: boolean; // Whether to show the title "开启你的..." (default: true)
 }
 
-export default function GenerationComponent({ onGenerate, onUpload, className = '', variant = 'full', expanded, onExpandedChange }: GenerationComponentProps) {
+export default function GenerationComponent({ onGenerate, onUpload, className = '', variant = 'full', expanded, onExpandedChange, placeholder, showTitle = true }: GenerationComponentProps) {
   const [selectedMode, setSelectedMode] = useState('Agent 模式');
   const [modeDropdownOpen, setModeDropdownOpen] = useState(false);
   const [inputModeDropdownOpen, setInputModeDropdownOpen] = useState(false);
@@ -291,7 +293,7 @@ export default function GenerationComponent({ onGenerate, onUpload, className = 
                 <textarea
                   value={inputValue}
                   onChange={(e) => setInputValue(e.target.value)}
-                  placeholder='输入想法、剧本或上传参考，支持 "/"使用技能， @添加主体，和Agent一起创作'
+                  placeholder={placeholder || '输入想法、剧本或上传参考，支持 "/"使用技能， @添加主体，和Agent一起创作'}
                   className="flex-1 bg-transparent text-[14px] text-white placeholder:text-[#6b6c70] resize-none outline-none min-h-[40px] leading-[22px] mt-0.5"
                   rows={1}
                   autoFocus
@@ -675,6 +677,7 @@ export default function GenerationComponent({ onGenerate, onUpload, className = 
       />
 
       {/* Hero Text */}
+      {showTitle && (
       <div className="flex items-center gap-1 mt-[48px] mb-[24px] relative">
         <span className="text-[22px] font-medium text-white">开启你的</span>
         
@@ -733,6 +736,7 @@ export default function GenerationComponent({ onGenerate, onUpload, className = 
 
         <span className="text-[22px] font-medium text-white">即刻造梦！</span>
       </div>
+      )}
 
       {/* Input Area */}
       <div className="input-area">
@@ -771,7 +775,7 @@ export default function GenerationComponent({ onGenerate, onUpload, className = 
           <textarea
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
-            placeholder='输入想法、剧本或上传参考，支持 "/"使用技能， @添加主体，和Agent一起创作'
+            placeholder={placeholder || '输入想法、剧本或上传参考，支持 "/"使用技能， @添加主体，和Agent一起创作'}
             className="flex-1 bg-transparent text-[14px] text-white placeholder:text-[#6b6c70] resize-none outline-none min-h-[40px] leading-[22px] mt-0.5"
             rows={1}
           />

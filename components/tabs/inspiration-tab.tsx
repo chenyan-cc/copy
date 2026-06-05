@@ -59,7 +59,7 @@ export default function InspirationTab() {
   }, [bottomInputExpanded]);
 
   return (
-    <div ref={scrollContainerRef} className="flex-1 flex flex-col items-center overflow-y-auto relative">
+    <div ref={scrollContainerRef} className="flex-1 flex flex-col items-center overflow-y-auto relative h-full w-full">
       {/* Generation Component */}
       <GenerationComponent />
 
@@ -169,7 +169,7 @@ export default function InspirationTab() {
 
       {/* Discovery Content */}
       {activeSubTab === 'discovery' && (
-        <div className="w-full max-w-[900px] px-4 pb-8">
+        <div className="w-full px-4 pb-8" style={{ paddingLeft: '100px', paddingRight: '16px' }}>
           {/* Banner */}
           <div className="relative w-full h-[200px] rounded-2xl overflow-hidden mb-6">
             <img
@@ -234,7 +234,7 @@ export default function InspirationTab() {
 
       {/* Short Video Content */}
       {activeSubTab === 'short' && (
-        <div className="w-full max-w-[900px] px-4 pb-8">
+        <div className="w-full px-4 pb-8" style={{ paddingLeft: '100px', paddingRight: '16px' }}>
           <div className="grid grid-cols-3 gap-4">
             {aiImages.shortVideo.map((img, i) => (
               <div key={i} className="relative rounded-xl overflow-hidden aspect-[9/16] group cursor-pointer">
@@ -262,7 +262,7 @@ export default function InspirationTab() {
 
       {/* Activity Content */}
       {activeSubTab === 'activity' && (
-        <div className="w-full max-w-[900px] px-4 pb-8">
+        <div className="w-full px-4 pb-8" style={{ paddingLeft: '100px', paddingRight: '16px' }}>
           <div className="space-y-4">
             {/* Activity Banner */}
             <div className="relative w-full h-[160px] rounded-2xl overflow-hidden">
