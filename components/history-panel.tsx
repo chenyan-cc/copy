@@ -5,6 +5,8 @@ import { useState } from 'react';
 interface HistoryPanelProps {
   onCollapse?: () => void;
   onNewChat?: () => void;
+  onCreationClick?: () => void;
+  activeSubTab?: 'newChat' | 'creation';
 }
 
 interface HistoryItem {
@@ -20,7 +22,7 @@ const historyItems: HistoryItem[] = [
   { id: '4', title: '参考图片生成积存金空态', color: '#FF9800' },
 ];
 
-export default function HistoryPanel({ onCollapse, onNewChat }: HistoryPanelProps) {
+export default function HistoryPanel({ onCollapse, onNewChat, onCreationClick, activeSubTab = 'newChat' }: HistoryPanelProps) {
   const [searchQuery, setSearchQuery] = useState('');
 
   return (
@@ -34,17 +36,23 @@ export default function HistoryPanel({ onCollapse, onNewChat }: HistoryPanelProp
       }}
     >
       {/* Header */}
-      <div className="flex items-center justify-between px-4 pt-3 pb-2">
-        <h2 className="text-[14px] font-medium text-white">开启创作</h2>
-        <button
-          onClick={onCollapse}
-          className="w-[28px] h-[28px] flex items-center justify-center rounded-md hover:bg-[rgba(255,255,255,0.06)] transition-colors"
-          title="收起面板"
-        >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-            <path d="M10 4L5 8l5 4" stroke="#8b8c8f" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
+      <div className="flex items-center justify-between px-3 pt-3 pb-2">
+        <div className="flex items-center gap-1.5 px-3 h-[32px] rounded-lg bg-[rgba(255,255,255,0.06)]">
+          <span className="text-[13px] text-[#b0b1b4]">
+            {activeSubTab === 'newChat' ? '新对话' : '默认创作'}
+          </span>
+          <div className="w-[1px] h-[12px] bg-[rgba(255,255,255,0.1)]" />
+          <button
+            onClick={onCollapse}
+            className="w-[18px] h-[18px] flex items-center justify-center rounded-md hover:bg-[rgba(255,255,255,0.06)] transition-colors"
+            title="收起面板"
+          >
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+              <rect x="2" y="2" width="8" height="8" rx="2" stroke="#8b8c8f" strokeWidth="1.2" />
+              <path d="M5 2v8" stroke="#8b8c8f" strokeWidth="1.2" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       {/* Action Buttons */}
@@ -52,7 +60,11 @@ export default function HistoryPanel({ onCollapse, onNewChat }: HistoryPanelProp
         {/* New Chat */}
         <button
           onClick={onNewChat}
-          className="w-full h-[36px] flex items-center gap-2 px-3 rounded-xl bg-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.08)] transition-colors text-[13px] text-[#b0b1b4]"
+          className={`w-full h-[36px] flex items-center gap-2 px-3 rounded-xl transition-colors text-[13px] ${
+            activeSubTab === 'newChat'
+              ? 'bg-[rgba(255,255,255,0.1)] text-white'
+              : 'bg-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.08)] text-[#b0b1b4]'
+          }`}
         >
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
             <path d="M3 3h8v6H3z" stroke="currentColor" strokeWidth="1.2" />
@@ -63,8 +75,15 @@ export default function HistoryPanel({ onCollapse, onNewChat }: HistoryPanelProp
       </div>
 
       <div className="px-3 pb-3">
-        {/* Default Chat */}
-        <button className="w-full h-[36px] flex items-center gap-2 px-3 rounded-xl bg-[rgba(0,200,212,0.08)] hover:bg-[rgba(0,200,212,0.14)] transition-colors text-[13px] text-[#00c8d4]">
+        {/* Default Creation */}
+        <button
+          onClick={onCreationClick}
+          className={`w-full h-[36px] flex items-center gap-2 px-3 rounded-xl transition-colors text-[13px] ${
+            activeSubTab === 'creation'
+              ? 'bg-[rgba(0,200,212,0.14)] text-[#00c8d4]'
+              : 'bg-[rgba(0,200,212,0.08)] hover:bg-[rgba(0,200,212,0.14)] text-[#00c8d4]'
+          }`}
+        >
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
             <circle cx="7" cy="7" r="5" stroke="currentColor" strokeWidth="1.2" />
             <path d="M5 7l1.5 1.5L9 5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />

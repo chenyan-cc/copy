@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Sidebar from '@/components/sidebar';
 import InspirationTab from '@/components/tabs/inspiration-tab';
 import GenerateTab from '@/components/tabs/generate-tab';
+import CreationTab from '@/components/tabs/creation-tab';
 import AssetsTab from '@/components/tabs/assets-tab';
 import CanvasTab from '@/components/tabs/canvas-tab';
 import HistoryPanel from '@/components/history-panel';
@@ -13,6 +14,7 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState<'inspiration' | 'generate' | 'assets' | 'canvas'>('inspiration');
   const [showLogin, setShowLogin] = useState(false);
   const [historyExpanded, setHistoryExpanded] = useState(false);
+  const [generateSubTab, setGenerateSubTab] = useState<'newChat' | 'creation'>('newChat');
 
   const handleSidebarClick = (item: string) => {
     switch (item) {
@@ -23,6 +25,7 @@ export default function Home() {
       case '生成':
         setActiveTab('generate');
         setHistoryExpanded(true);
+        setGenerateSubTab('newChat');
         break;
       case '资产':
         setActiveTab('assets');
@@ -65,14 +68,22 @@ export default function Home() {
           {activeTab === 'generate' && historyExpanded && (
             <HistoryPanel
               onCollapse={() => setHistoryExpanded(false)}
-              onNewChat={() => {}}
+              onNewChat={() => setGenerateSubTab('newChat')}
+              onCreationClick={() => setGenerateSubTab('creation')}
+              activeSubTab={generateSubTab}
             />
           )}
 
           {/* Tab Content */}
           <div className="flex-1 h-full overflow-hidden">
             {activeTab === 'inspiration' && <InspirationTab />}
-            {activeTab === 'generate' && <GenerateTab onNavigateToAssets={handleNavigateToAssets} />}
+            {activeTab === 'generate' && (
+              generateSubTab === 'newChat' ? (
+                <GenerateTab onNavigateToAssets={handleNavigateToAssets} />
+              ) : (
+                <CreationTab onNavigateToAssets={handleNavigateToAssets} />
+              )
+            )}
             {activeTab === 'assets' && <AssetsTab />}
             {activeTab === 'canvas' && <CanvasTab />}
           </div>
