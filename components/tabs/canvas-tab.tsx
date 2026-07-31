@@ -59,15 +59,16 @@ const recentProjects = [
 
 export default function CanvasTab({ skill, onSkillConsumed }: CanvasTabProps) {
   const [openProject, setOpenProject] = useState<OpenProject | null>(null);
+  const [currentSkill, setCurrentSkill] = useState<SkillInfo | null>(null);
 
-  // 当 skill 传入时，自动打开画布项目
+  // 当 skill 传入时，保存到本地状态并自动打开画布项目
   useEffect(() => {
     if (skill) {
+      setCurrentSkill(skill);
       setOpenProject({
         id: `skill-${skill.id}-${Date.now()}`,
         title: `${skill.name} - 创作`,
       });
-      onSkillConsumed?.();
     }
   }, [skill]);
 
@@ -78,8 +79,12 @@ export default function CanvasTab({ skill, onSkillConsumed }: CanvasTabProps) {
         projectId={openProject.id}
         title={openProject.title}
         seedImage={openProject.seedImage}
-        skill={skill}
-        onBack={() => setOpenProject(null)}
+        skill={currentSkill}
+        onBack={() => {
+          setOpenProject(null);
+          setCurrentSkill(null);
+          onSkillConsumed?.();
+        }}
       />
     );
   }
