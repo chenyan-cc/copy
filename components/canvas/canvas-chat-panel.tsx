@@ -258,19 +258,35 @@ export default function CanvasChatPanel({ skill, onGenerate, onSkillComplete }: 
       }
     }
 
-    // 普通对话 - AI 回复
+    // 普通对话 - 直接生成图片到画布
     setIsThinking(true);
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `msg-${Date.now()}`,
+        role: 'assistant',
+        content: '好的，正在为你生成...',
+        timestamp: Date.now(),
+        status: 'thinking',
+      },
+    ]);
+
     setTimeout(() => {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `msg-${Date.now()}`,
-          role: 'assistant',
-          content: `收到你的消息：「${text}」\n\n你可以在下方输入框描述想生成的画面，我会将其添加到画布上。`,
-          timestamp: Date.now(),
-          status: 'done',
-        },
-      ]);
+      const encodedPrompt = encodeURIComponent(text);
+      const imageUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=768&height=432&nologo=true&seed=${Date.now()}`;
+
+      // 更新 thinking 消息为完成状态
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg.status === 'thinking'
+            ? { ...msg, content: '已为你生成到画布', status: 'done' as const, actionType: 'generated' as const }
+            : msg,
+        ),
+      );
+
+      // 通知画布生成图片
+      onGenerate(text, imageUrl);
+
       setIsThinking(false);
     }, 1000);
   };
