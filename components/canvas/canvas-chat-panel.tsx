@@ -252,7 +252,7 @@ export default function CanvasChatPanel({ skill, onGenerate, onSkillComplete }: 
               actionType: 'generating',
             },
           ]);
-          executeSkill(lastAssistantMsg.actionData.params as Record<string, string>);
+          executeSkill(lastAssistantMsg.actionData!.params as Record<string, string>);
         }, 500);
         return;
       }

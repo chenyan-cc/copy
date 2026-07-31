@@ -1360,7 +1360,7 @@ function ToolbarButton({
 }: {
   icon: React.ReactNode;
   label: string;
-  onClick: () => void;
+  onClick?: () => void;
   danger?: boolean;
 }) {
   return (
