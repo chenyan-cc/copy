@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, forwardRef, useImperativeHandle } from 'react';
 import { Send, Paperclip, Sparkles, ChevronDown, Mic, Image as ImageIcon, Loader2, Copy, RotateCcw, Check } from 'lucide-react';
 
 type ChatMessage = {
@@ -33,11 +33,15 @@ type Skill = {
 
 type CanvasChatPanelProps = {
   skill: Skill | null;
-  onGenerate: (prompt: string, imageUrl?: string) => void;
+  onGenerate: (prompt: string, imageUrl?: string, width?: number, height?: number) => void;
   onSkillComplete?: (imageUrl: string) => void;
 };
 
-export default function CanvasChatPanel({ skill, onGenerate, onSkillComplete }: CanvasChatPanelProps) {
+export type CanvasChatPanelHandle = {
+  addImageReference: (url: string, prompt: string) => void;
+};
+
+export default forwardRef<CanvasChatPanelHandle, CanvasChatPanelProps>(function CanvasChatPanel({ skill, onGenerate, onSkillComplete }: CanvasChatPanelProps, ref) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputValue, setInputValue] = useState('');
   const [formData, setFormData] = useState<Record<string, string>>({});
@@ -45,8 +49,27 @@ export default function CanvasChatPanel({ skill, onGenerate, onSkillComplete }: 
   const [executionMode, setExecutionMode] = useState<'auto' | 'confirm'>('confirm');
   const [skillStarted, setSkillStarted] = useState(false);
   const [paramStep, setParamStep] = useState(0);
+  const [referencedImage, setReferencedImage] = useState<{ url: string; prompt: string } | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useImperativeHandle(ref, () => ({
+    addImageReference: (url: string, prompt: string) => {
+      setReferencedImage({ url, prompt });
+      // 添加一条系统消息显示引用
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `msg-${Date.now()}`,
+          role: 'assistant',
+          content: `已引用图片${prompt ? '（' + prompt + '）' : ''}，请描述你想对这张图做什么？`,
+          timestamp: Date.now(),
+          status: 'done',
+          actionType: 'info',
+        },
+      ]);
+    },
+  }));
 
   // 自动滚动到底部
   useEffect(() => {
@@ -260,32 +283,83 @@ export default function CanvasChatPanel({ skill, onGenerate, onSkillComplete }: 
 
     // 普通对话 - 直接生成图片到画布
     setIsThinking(true);
+
+    // 如果有引用图片，提示词中加入图片描述
+    const finalPrompt = referencedImage
+      ? `${referencedImage.prompt ? referencedImage.prompt + '，' : ''}${text}`
+      : text;
+
     setMessages((prev) => [
       ...prev,
       {
         id: `msg-${Date.now()}`,
         role: 'assistant',
-        content: '好的，正在为你生成...',
+        content: referencedImage ? '好的，正在基于引用图片为你生成...' : '好的，正在为你生成...',
         timestamp: Date.now(),
         status: 'thinking',
       },
     ]);
 
     setTimeout(() => {
-      const encodedPrompt = encodeURIComponent(text);
-      const imageUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=768&height=432&nologo=true&seed=${Date.now()}`;
+      // 解析并移除提示词中的尺寸信息
+      let width = 768, height = 432;
+      let cleanPrompt = finalPrompt;
+
+      // 匹配 "数字x数字" 格式 (如 1024x768, 512×512, 1024*768)
+      const sizeMatch = finalPrompt.match(/(\d{2,4})\s*[x×*]\s*(\d{2,4})/i);
+      if (sizeMatch) {
+        const w = parseInt(sizeMatch[1]);
+        const h = parseInt(sizeMatch[2]);
+        // 只接受合理的图片尺寸范围
+        if (w >= 256 && w <= 2048 && h >= 256 && h <= 2048) {
+          width = w;
+          height = h;
+          // 从提示词中移除尺寸信息
+          cleanPrompt = finalPrompt.replace(sizeMatch[0], '').trim();
+        }
+      }
+
+      // 如果没匹配到具体尺寸，检查比例关键词
+      if (!sizeMatch) {
+        const lower = finalPrompt.toLowerCase();
+        if (lower.includes('1:1') || lower.includes('正方形') || lower.includes('square')) {
+          width = 768; height = 768;
+          cleanPrompt = finalPrompt.replace(/1:1|正方形|square/gi, '').trim();
+        } else if (lower.includes('9:16') || lower.includes('竖屏') || lower.includes('竖版')) {
+          width = 432; height = 768;
+          cleanPrompt = finalPrompt.replace(/9:16|竖屏|竖版/gi, '').trim();
+        } else if (lower.includes('16:9') || lower.includes('横屏') || lower.includes('横版') || lower.includes('landscape')) {
+          width = 768; height = 432;
+          cleanPrompt = finalPrompt.replace(/16:9|横屏|横版|landscape/gi, '').trim();
+        } else if (lower.includes('3:4')) {
+          width = 576; height = 768;
+          cleanPrompt = finalPrompt.replace(/3:4/gi, '').trim();
+        } else if (lower.includes('4:3')) {
+          width = 768; height = 576;
+          cleanPrompt = finalPrompt.replace(/4:3/gi, '').trim();
+        }
+      }
+
+      // 确保提示词不为空
+      if (!cleanPrompt) cleanPrompt = finalPrompt;
+
+      const encodedPrompt = encodeURIComponent(cleanPrompt);
+      const imageUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=${width}&height=${height}&nologo=true&seed=${Date.now()}`;
 
       // 更新 thinking 消息为完成状态
       setMessages((prev) =>
         prev.map((msg) =>
           msg.status === 'thinking'
-            ? { ...msg, content: '已为你生成到画布', status: 'done' as const, actionType: 'generated' as const }
+            ? { ...msg, content: `已为你生成到画布（${width}×${height}）`, status: 'done' as const, actionType: 'generated' as const }
             : msg,
         ),
       );
 
       // 通知画布生成图片
-      onGenerate(text, imageUrl);
+      onGenerate(cleanPrompt, imageUrl, width, height);
+
+      // 清除引用图片
+      setReferencedImage(null);
 
       setIsThinking(false);
     }, 1000);
@@ -457,6 +531,32 @@ export default function CanvasChatPanel({ skill, onGenerate, onSkillComplete }: 
 
       {/* 输入栏 */}
       <div className="shrink-0 px-4 pb-4 pt-2" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+        {/* 引用图片预览 */}
+        {referencedImage && (
+          <div
+            className="flex items-center gap-2 mb-2 rounded-xl px-3 py-2"
+            style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}
+          >
+            <img
+              src={referencedImage.url}
+              alt="引用图片"
+              className="w-10 h-10 rounded-lg object-cover"
+              style={{ border: '1px solid rgba(255,255,255,0.1)' }}
+            />
+            <span className="text-[12px] flex-1 truncate" style={{ color: '#b0b1b4' }}>
+              {referencedImage.prompt || '已引用图片'}
+            </span>
+            <button
+              className="shrink-0 p-1 rounded transition-colors hover:bg-[rgba(255,255,255,0.06)]"
+              style={{ color: '#8b8c8f' }}
+              onClick={() => setReferencedImage(null)}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+        )}
         <div
           className="flex items-end gap-2 rounded-xl px-3 py-2"
           style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}
@@ -512,4 +612,4 @@ export default function CanvasChatPanel({ skill, onGenerate, onSkillComplete }: 
       </div>
     </div>
   );
-}
+});

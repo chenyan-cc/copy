@@ -102,6 +102,7 @@ export default function CanvasWorkspace({ projectId, title, seedImage, skill, on
   // 对话面板
   const [chatPanelOpen, setChatPanelOpen] = useState(false);
   const [activeSkill, setActiveSkill] = useState<Skill | null>(null);
+  const chatPanelRef = useRef<{ addImageReference: (url: string, prompt: string) => void }>(null);
 
   const dragState = useRef({
     isDragging: false,
@@ -765,20 +766,28 @@ export default function CanvasWorkspace({ projectId, title, seedImage, skill, on
             }}
           >
             <CanvasChatPanel
+              ref={chatPanelRef}
               skill={activeSkill}
-              onGenerate={(promptText, imageUrl) => {
+              onGenerate={(promptText, imageUrl, nodeWidth, nodeHeight) => {
                 if (imageUrl) {
                   commitHistory();
                   const center = screenToWorld(
                     (containerRef.current?.getBoundingClientRect().left || 0) + viewportSize.width / 2,
                     (containerRef.current?.getBoundingClientRect().top || 0) + viewportSize.height / 2,
                   );
+                  // 根据实际尺寸计算节点大小（按比例缩放，最大宽度 500）
+                  const maxW = 500;
+                  const w = nodeWidth || 768;
+                  const h = nodeHeight || 432;
+                  const scale = Math.min(maxW / w, 1);
+                  const finalW = Math.round(w * scale);
+                  const finalH = Math.round(h * scale);
                   const node: CanvasNodeData = {
                     id: createNodeId(),
                     type: 'image',
-                    position: { x: center.x - 192, y: center.y - 108 },
-                    width: 384,
-                    height: 216,
+                    position: { x: center.x - finalW / 2, y: center.y - finalH / 2 },
+                    width: finalW,
+                    height: finalH,
                     content: promptText,
                     imageUrl,
                   };
@@ -1052,23 +1061,24 @@ export default function CanvasWorkspace({ projectId, title, seedImage, skill, on
               <CanvasImageToolbar
                 node={selectedNode!}
                 viewport={viewport}
-                onAddToChat={() => {
-                  // 将图片添加到对话面板
+                onAddToChat={(imageUrl: string) => {
                   setChatPanelOpen(true);
+                  // 将图片引用传递给对话面板
+                  if (imageUrl && chatPanelRef.current) {
+                    chatPanelRef.current.addImageReference(imageUrl, selectedNode!.content || '');
+                  }
                 }}
-                onExpandImage={() => {
-                  // 扩图：在原图基础上扩展尺寸
+                onExpandImage={(w: number, h: number) => {
                   commitHistory();
                   setNodes((prev) =>
                     prev.map((n) =>
                       n.id === selectedNode!.id
-                        ? { ...n, width: n.width * 1.5, height: n.height * 1.5 }
+                        ? { ...n, width: w, height: h }
                         : n,
                     ),
                   );
                 }}
                 onUpscale={() => {
-                  // 超清：重新生成更高分辨率的图片
                   commitHistory();
                   const promptText = selectedNode!.content || 'high quality detailed image';
                   const upscaledUrl = buildPollinationsUrl(promptText, 1024, 1024);
@@ -1079,7 +1089,6 @@ export default function CanvasWorkspace({ projectId, title, seedImage, skill, on
                   );
                 }}
                 onRemoveBg={() => {
-                  // 抠图：生成无背景版本
                   commitHistory();
                   const promptText = selectedNode!.content || 'object isolated on white background';
                   const noBgUrl = buildPollinationsUrl(promptText + ' isolated white background');
@@ -1089,25 +1098,8 @@ export default function CanvasWorkspace({ projectId, title, seedImage, skill, on
                     ),
                   );
                 }}
-                onEditText={() => {
-                  // 改文字：切换到文本编辑模式
-                  setEditingId(selectedNode!.id);
-                }}
-                onMultiAngle={() => {
-                  // 多角度：生成不同角度的图片
-                  commitHistory();
-                  const promptText = selectedNode!.content || 'object from different angle';
-                  const angles = ['front view', 'side view', 'top view', 'back view'];
-                  const randomAngle = angles[Math.floor(Math.random() * angles.length)];
-                  const newUrl = buildPollinationsUrl(promptText + ' ' + randomAngle);
-                  setNodes((prev) =>
-                    prev.map((n) =>
-                      n.id === selectedNode!.id ? { ...n, imageUrl: newUrl } : n,
-                    ),
-                  );
-                }}
+                onEditText={() => setEditingId(selectedNode!.id)}
                 onInpaint={() => {
-                  // 局部重绘：重新生成图片的某部分
                   commitHistory();
                   const promptText = selectedNode!.content || 'redraw parts of image';
                   const newUrl = buildPollinationsUrl(promptText + ' detailed redraw');
@@ -1117,8 +1109,17 @@ export default function CanvasWorkspace({ projectId, title, seedImage, skill, on
                     ),
                   );
                 }}
+                onPanorama={() => {
+                  commitHistory();
+                  const promptText = selectedNode!.content || 'panorama wide angle view';
+                  const newUrl = buildPollinationsUrl(promptText + ' panoramic wide angle 360 view', 1536, 512);
+                  setNodes((prev) =>
+                    prev.map((n) =>
+                      n.id === selectedNode!.id ? { ...n, imageUrl: newUrl, width: 600, height: 200 } : n,
+                    ),
+                  );
+                }}
                 onEraser={() => {
-                  // 消除笔：擦除图片中的某些元素
                   commitHistory();
                   const promptText = selectedNode!.content || 'clean image without unwanted elements';
                   const newUrl = buildPollinationsUrl(promptText + ' clean minimal');
@@ -1128,34 +1129,7 @@ export default function CanvasWorkspace({ projectId, title, seedImage, skill, on
                     ),
                   );
                 }}
-                onFineTune={() => {
-                  // 画面微调：微调图片参数
-                  commitHistory();
-                  const promptText = selectedNode!.content || 'fine tuned image';
-                  const newUrl = buildPollinationsUrl(promptText + ' enhanced quality');
-                  setNodes((prev) =>
-                    prev.map((n) =>
-                      n.id === selectedNode!.id ? { ...n, imageUrl: newUrl } : n,
-                    ),
-                  );
-                }}
-                onGenerateVideo={() => {
-                  // 生成视频：基于图片生成视频（模拟）
-                  const promptText = selectedNode!.content || 'animated video from image';
-                  alert('视频生成功能即将上线，提示词：' + promptText);
-                }}
-                onRegenerate={() => {
-                  // 重新生成
-                  const promptText = selectedNode!.content || 'regenerate image';
-                  const newUrl = buildPollinationsUrl(promptText);
-                  setNodes((prev) =>
-                    prev.map((n) =>
-                      n.id === selectedNode!.id ? { ...n, imageUrl: newUrl } : n,
-                    ),
-                  );
-                }}
                 onDownload={() => {
-                  // 下载图片
                   if (selectedNode!.imageUrl) {
                     const link = document.createElement('a');
                     link.href = selectedNode!.imageUrl;
@@ -1165,6 +1139,67 @@ export default function CanvasWorkspace({ projectId, title, seedImage, skill, on
                     link.click();
                     document.body.removeChild(link);
                   }
+                }}
+                onRegenerate={() => {
+                  const promptText = selectedNode!.content || 'regenerate image';
+                  const newUrl = buildPollinationsUrl(promptText);
+                  setNodes((prev) =>
+                    prev.map((n) =>
+                      n.id === selectedNode!.id ? { ...n, imageUrl: newUrl } : n,
+                    ),
+                  );
+                }}
+                onEditElement={() => {
+                  setEditingId(selectedNode!.id);
+                }}
+                onActionGenerate={() => {
+                  const promptText = selectedNode!.content || 'animated action pose';
+                  alert('动作生成功能即将上线，提示词：' + promptText);
+                }}
+                onCrop={() => {
+                  commitHistory();
+                  const newW = selectedNode!.width * 0.75;
+                  const newH = selectedNode!.height * 0.75;
+                  setNodes((prev) =>
+                    prev.map((n) =>
+                      n.id === selectedNode!.id
+                        ? { ...n, width: newW, height: newH, position: { x: n.position.x + (n.width - newW) / 2, y: n.position.y + (n.height - newH) / 2 } }
+                        : n,
+                    ),
+                  );
+                }}
+                onRelight={() => {
+                  commitHistory();
+                  const promptText = selectedNode!.content || 'dramatic lighting';
+                  const newUrl = buildPollinationsUrl(promptText + ' dramatic studio lighting');
+                  setNodes((prev) =>
+                    prev.map((n) =>
+                      n.id === selectedNode!.id ? { ...n, imageUrl: newUrl } : n,
+                    ),
+                  );
+                }}
+                onAdjustView={() => {
+                  commitHistory();
+                  const promptText = selectedNode!.content || 'different perspective';
+                  const views = ['bird eye view', 'worm eye view', 'dutch angle', 'over the shoulder'];
+                  const randomView = views[Math.floor(Math.random() * views.length)];
+                  const newUrl = buildPollinationsUrl(promptText + ' ' + randomView);
+                  setNodes((prev) =>
+                    prev.map((n) =>
+                      n.id === selectedNode!.id ? { ...n, imageUrl: newUrl } : n,
+                    ),
+                  );
+                }}
+                onReversePrompt={() => {
+                  const promptText = selectedNode!.content || '（无提示词）';
+                  alert('反推提示词：' + promptText);
+                }}
+                onVectorize={() => {
+                  alert('矢量化功能即将上线');
+                }}
+                onDetailInfo={() => {
+                  const info = `节点ID: ${selectedNode!.id}\n尺寸: ${selectedNode!.width}×${selectedNode!.height}\n位置: (${Math.round(selectedNode!.position.x)}, ${Math.round(selectedNode!.position.y)})\n提示词: ${selectedNode!.content || '（无）'}`;
+                  alert(info);
                 }}
               />
             );

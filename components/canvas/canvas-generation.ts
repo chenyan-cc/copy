@@ -100,9 +100,12 @@ export async function generateImageByApi(config: GenerationConfig, prompt: strin
   }
 
   const payload = await response.json();
-  const item = payload?.data?.[0] || payload?.images?.[0];
+  const item = payload?.data?.[0] || payload?.images?.[0] || payload?.output?.data?.[0];
   if (item?.b64_json) return compressDataUrl(`data:image/png;base64,${item.b64_json}`);
   if (item?.url) return item.url as string;
+  // 兼容豆包等返回格式
+  if (payload?.output?.data?.[0]?.url) return payload.output.data[0].url;
+  if (payload?.output?.data?.[0]?.b64_json) return compressDataUrl(`data:image/png;base64,${payload.output.data[0].b64_json}`);
   throw new Error('接口没有返回图片，请检查模型是否支持文生图');
 }
 

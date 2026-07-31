@@ -34,6 +34,29 @@ export async function POST(request: Request) {
         response_format: 'b64_json',
       }),
     });
+
+    // 如果 b64_json 格式失败，尝试不带 response_format（兼容豆包等不支持该参数的服务）
+    if (!upstream.ok) {
+      const retryUpstream = await fetch(buildImagesUrl(baseUrl), {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model,
+          prompt,
+          n: 1,
+          size: size || '1024x1024',
+        }),
+      });
+      const retryText = await retryUpstream.text();
+      return new NextResponse(retryText, {
+        status: retryUpstream.status,
+        headers: { 'Content-Type': retryUpstream.headers.get('content-type') || 'application/json' },
+      });
+    }
+
     // 原样透传上游状态码和响应体，让前端复用统一的错误解析
     const text = await upstream.text();
     return new NextResponse(text, {
