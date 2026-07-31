@@ -632,7 +632,7 @@ export default function SkillsTab({ onSkillExecute }: SkillsTabProps) {
             });
             setSelectedSkill(null);
           }}
-          onExecuteSkill={(skill, params) => {
+          onExecuteSkill={(skill) => {
             onSkillExecute?.({
               id: skill.id,
               name: skill.name,
@@ -640,7 +640,6 @@ export default function SkillsTab({ onSkillExecute }: SkillsTabProps) {
               description: skill.description,
               icon: skill.icon,
               inputs: skill.inputs,
-              params,
             });
           }}
         />

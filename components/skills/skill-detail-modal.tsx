@@ -35,7 +35,7 @@ type SkillDetailModalProps = {
   onClose: () => void;
   onUninstall: () => void;
   onSendToCanvas?: (imageUrl: string) => void;
-  onExecuteSkill?: (skill: Skill, params: Record<string, string>) => void;
+  onExecuteSkill?: (skill: Skill) => void;
 };
 
 export default function SkillDetailModal({ skill, onClose, onUninstall, onSendToCanvas, onExecuteSkill }: SkillDetailModalProps) {
@@ -69,7 +69,7 @@ export default function SkillDetailModal({ skill, onClose, onUninstall, onSendTo
 
     // 如果提供了画布执行回调，则将技能发送到画布对话面板执行
     if (onExecuteSkill) {
-      onExecuteSkill(skill, formData);
+      onExecuteSkill(skill);
       onClose();
       return;
     }
