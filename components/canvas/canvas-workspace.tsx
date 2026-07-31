@@ -865,7 +865,8 @@ export default function CanvasWorkspace({ projectId, title, seedImage, skill, on
           )}
         </div>
 
-        {/* 底部生成栏 */}
+        {/* 底部生成栏 — 对话面板打开时隐藏，由对话面板替代输入 */}
+        {!chatPanelOpen && (
         <div
           className="absolute bottom-5 left-1/2 z-50 flex w-[520px] max-w-[70%] -translate-x-1/2 items-center gap-2 rounded-2xl border py-2 pl-4 pr-2 backdrop-blur"
           style={{ background: theme.toolbar.panel, borderColor: theme.toolbar.border, boxShadow: '0 18px 45px rgba(0,0,0,.32)' }}
@@ -895,6 +896,7 @@ export default function CanvasWorkspace({ projectId, title, seedImage, skill, on
             生成
           </button>
         </div>
+        )}
 
         {/* 缩放控件 + 小地图 */}
         <CanvasZoomControls
