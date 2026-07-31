@@ -10,7 +10,7 @@ type SkillInputDef = {
   type: SkillInputType;
   required: boolean;
   placeholder: string;
-  options: string;
+  options?: string[];
 };
 
 type SkillUploadModalProps = {
@@ -46,7 +46,7 @@ export default function SkillUploadModal({ onClose, onUpload }: SkillUploadModal
         type: newInputType,
         required: newInputRequired,
         placeholder: newInputPlaceholder,
-        options: newInputOptions,
+        options: newInputType === 'select' ? newInputOptions.split(',').map((o) => o.trim()).filter(Boolean) : undefined,
       },
     ]);
     setNewInputName('');
@@ -64,7 +64,7 @@ export default function SkillUploadModal({ onClose, onUpload }: SkillUploadModal
     if (!name.trim()) return;
     const parsedInputs = inputs.map((input) => ({
       ...input,
-      options: input.type === 'select' ? input.options.split(',').map((o) => o.trim()).filter(Boolean) : undefined,
+      options: input.type === 'select' ? input.options : undefined,
     }));
     onUpload({
       id: `custom-${Date.now().toString(36)}`,
