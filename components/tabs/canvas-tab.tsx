@@ -1,7 +1,35 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import GenerationComponent from '@/components/generation-component';
+import CanvasWorkspace from '@/components/canvas/canvas-workspace';
+
+type OpenProject = {
+  id: string;
+  title: string;
+  seedImage?: string;
+};
+
+type SkillInfo = {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  icon: string;
+  inputs?: {
+    name: string;
+    type: 'text' | 'select' | 'image' | 'textarea';
+    required: boolean;
+    placeholder?: string;
+    options?: string[];
+  }[];
+  params?: Record<string, string>;
+};
+
+type CanvasTabProps = {
+  skill?: SkillInfo | null;
+  onSkillConsumed?: () => void;
+};
 
 const quickStartItems = [
   { id: '1', title: '中式茶饮品牌VI设计', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=chinese%20tea%20brand%20VI%20design%20moon%20landscape%20elegant%20style&image_size=landscape_16_9' },
@@ -29,7 +57,33 @@ const recentProjects = [
   ]},
 ];
 
-export default function CanvasTab() {
+export default function CanvasTab({ skill, onSkillConsumed }: CanvasTabProps) {
+  const [openProject, setOpenProject] = useState<OpenProject | null>(null);
+
+  // 当 skill 传入时，自动打开画布项目
+  useEffect(() => {
+    if (skill) {
+      setOpenProject({
+        id: `skill-${skill.id}-${Date.now()}`,
+        title: `${skill.name} - 创作`,
+      });
+      onSkillConsumed?.();
+    }
+  }, [skill]);
+
+  // 进入无限画布工作区
+  if (openProject) {
+    return (
+      <CanvasWorkspace
+        projectId={openProject.id}
+        title={openProject.title}
+        seedImage={openProject.seedImage}
+        skill={skill}
+        onBack={() => setOpenProject(null)}
+      />
+    );
+  }
+
   return (
     <div className="flex-1 flex flex-col h-full overflow-y-auto" style={{ background: '#0F0F12' }}>
       {/* Title */}
@@ -51,7 +105,11 @@ export default function CanvasTab() {
         <h3 className="text-[14px] font-medium text-white mb-4">快速开始</h3>
         <div className="grid grid-cols-5 gap-4">
           {quickStartItems.map((item) => (
-            <div key={item.id} className="rounded-xl overflow-hidden bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.06)] cursor-pointer hover:bg-[rgba(255,255,255,0.06)] transition-colors group">
+            <div
+              key={item.id}
+              className="rounded-xl overflow-hidden bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.06)] cursor-pointer hover:bg-[rgba(255,255,255,0.06)] transition-colors group"
+              onClick={() => setOpenProject({ id: `quick-${item.id}`, title: item.title, seedImage: item.image })}
+            >
               <div className="relative aspect-video">
                 <img
                   src={item.image}
@@ -87,7 +145,11 @@ export default function CanvasTab() {
         <h3 className="text-[14px] font-medium text-white mb-4">最近项目</h3>
         <div className="grid grid-cols-5 gap-4">
           {/* New Project */}
-          <div className="rounded-xl bg-[rgba(255,255,255,0.04)] border border-dashed border-[rgba(255,255,255,0.08)] flex flex-col items-center justify-center cursor-pointer hover:bg-[rgba(255,255,255,0.06)] transition-colors" style={{ aspectRatio: '16/10' }}>
+          <div
+            className="rounded-xl bg-[rgba(255,255,255,0.04)] border border-dashed border-[rgba(255,255,255,0.08)] flex flex-col items-center justify-center cursor-pointer hover:bg-[rgba(255,255,255,0.06)] transition-colors"
+            style={{ aspectRatio: '16/10' }}
+            onClick={() => setOpenProject({ id: `draft-${Date.now()}`, title: '未命名画布' })}
+          >
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
               <path d="M12 5v14M5 12h14" stroke="#8b8c8f" strokeWidth="1.5" strokeLinecap="round" />
             </svg>
@@ -95,7 +157,11 @@ export default function CanvasTab() {
 
           {/* Projects */}
           {recentProjects.map((project) => (
-            <div key={project.id} className="cursor-pointer group">
+            <div
+              key={project.id}
+              className="cursor-pointer group"
+              onClick={() => setOpenProject({ id: `recent-${project.id}`, title: project.name, seedImage: project.images[0] })}
+            >
               <div className="relative rounded-xl overflow-hidden bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.06)] mb-2" style={{ aspectRatio: '16/10' }}>
                 <div className="grid grid-cols-2 h-full">
                   {project.images.map((img, i) => (

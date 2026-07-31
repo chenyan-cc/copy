@@ -14,7 +14,7 @@ export default function Sidebar({ activeItem = '灵感', onItemClick, onLoginCli
     { key: '生成', icon: 'generate', label: '生成' },
     { key: '资产', icon: 'assets', label: '资产' },
     { key: '画布', icon: 'canvas', label: '画布' },
-    { key: 'Octo', icon: 'octo', label: 'Octo', badge: 'Beta' },
+    { key: '技能', icon: 'skills', label: '技能', badge: 'Beta' },
   ];
 
   const renderIcon = (icon: string, active: boolean) => {
@@ -48,11 +48,11 @@ export default function Sidebar({ activeItem = '灵感', onItemClick, onLoginCli
             <path d="M8 8v8" stroke={color} strokeWidth="1" />
           </svg>
         );
-      case 'octo':
+      case 'skills':
         return (
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-            <circle cx="10" cy="10" r="7" stroke={color} strokeWidth="1.5" />
-            <path d="M7 10l2 2 4-4" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M10 3l1.76 3.57L16 7.27l-3 2.91.71 4.12L10 12.27 6.29 14.3l.71-4.12-3-2.91 4.24-.7L10 3z" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M14 14l1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2z" stroke={color} strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         );
       default:

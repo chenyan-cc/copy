@@ -7,14 +7,32 @@ import GenerateTab from '@/components/tabs/generate-tab';
 import CreationTab from '@/components/tabs/creation-tab';
 import AssetsTab from '@/components/tabs/assets-tab';
 import CanvasTab from '@/components/tabs/canvas-tab';
+import SkillsTab from '@/components/tabs/skills-tab';
 import HistoryPanel from '@/components/history-panel';
 import LoginModal from '@/components/login-modal';
 
+type SkillInfo = {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  icon: string;
+  inputs?: {
+    name: string;
+    type: 'text' | 'select' | 'image' | 'textarea';
+    required: boolean;
+    placeholder?: string;
+    options?: string[];
+  }[];
+  params?: Record<string, string>;
+};
+
 export default function Home() {
-  const [activeTab, setActiveTab] = useState<'inspiration' | 'generate' | 'assets' | 'canvas'>('inspiration');
+  const [activeTab, setActiveTab] = useState<'inspiration' | 'generate' | 'assets' | 'canvas' | 'skills'>('inspiration');
   const [showLogin, setShowLogin] = useState(false);
   const [historyExpanded, setHistoryExpanded] = useState(false);
   const [generateSubTab, setGenerateSubTab] = useState<'newChat' | 'creation'>('newChat');
+  const [activeSkill, setActiveSkill] = useState<SkillInfo | null>(null);
 
   const handleSidebarClick = (item: string) => {
     switch (item) {
@@ -35,6 +53,10 @@ export default function Home() {
         setActiveTab('canvas');
         setHistoryExpanded(false);
         break;
+      case '技能':
+        setActiveTab('skills');
+        setHistoryExpanded(false);
+        break;
     }
   };
 
@@ -46,6 +68,12 @@ export default function Home() {
     setActiveTab('assets');
   };
 
+  // 技能触发时，跳转到画布并传入技能信息
+  const handleSkillExecute = (skill: SkillInfo) => {
+    setActiveSkill(skill);
+    setActiveTab('canvas');
+  };
+
   return (
     <div className="app-root">
       <div className="dreamina-container">
@@ -54,7 +82,8 @@ export default function Home() {
           activeItem={
             activeTab === 'inspiration' ? '灵感' :
             activeTab === 'generate' ? '生成' :
-            activeTab === 'assets' ? '资产' : '画布'
+            activeTab === 'assets' ? '资产' :
+            activeTab === 'canvas' ? '画布' : '技能'
           }
           onItemClick={handleSidebarClick}
           onLoginClick={() => setShowLogin(true)}
@@ -85,7 +114,8 @@ export default function Home() {
               )
             )}
             {activeTab === 'assets' && <AssetsTab />}
-            {activeTab === 'canvas' && <CanvasTab />}
+            {activeTab === 'canvas' && <CanvasTab skill={activeSkill} onSkillConsumed={() => setActiveSkill(null)} />}
+            {activeTab === 'skills' && <SkillsTab onSkillExecute={handleSkillExecute} />}
           </div>
         </div>
       </div>
