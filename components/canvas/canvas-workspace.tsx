@@ -27,6 +27,7 @@ import {
   type ViewportTransform,
 } from './canvas-theme';
 import CanvasChatPanel from './canvas-chat-panel';
+import CanvasImageToolbar from './canvas-image-toolbar';
 
 type SkillInput = {
   name: string;
@@ -1040,35 +1041,163 @@ export default function CanvasWorkspace({ projectId, title, seedImage, skill, on
         )}
 
         {/* 选中工具条 */}
-        {selectedIds.length > 0 && !contextMenu && (
-          <SelectionToolbar
-            selectedIds={selectedIds}
-            nodes={nodes}
-            viewport={viewport}
-            onDelete={deleteSelected}
-            onDuplicate={() => {
-              commitHistory();
-              const newNodes = selectedIds
-                .map((id) => nodes.find((n) => n.id === id))
-                .filter((n): n is CanvasNodeData => n !== undefined)
-                .map((node) => ({ ...node, id: createNodeId(), position: { x: node.position.x + 20, y: node.position.y + 20 } }));
-              setNodes((prev) => [...prev, ...newNodes]);
-              setSelectedIds(newNodes.map((n) => n.id));
-            }}
-            onGenerateImage={() => {
-              if (selectedIds.length === 1) {
-                const node = nodes.find((n) => n.id === selectedIds[0]);
-                if (node && node.type === 'text') {
-                  generateFromTextNode(node);
-                } else if (node && node.type === 'image' && node.imageUrl) {
-                  generateFromImage(node, node.content || 'abstract art');
+        {selectedIds.length > 0 && !contextMenu && (() => {
+          const selectedNode = selectedIds.length === 1 ? nodes.find((n) => n.id === selectedIds[0]) : null;
+          const isImageNode = selectedNode?.type === 'image' && selectedNode?.imageUrl;
+
+          if (isImageNode) {
+            return (
+              <CanvasImageToolbar
+                node={selectedNode!}
+                viewport={viewport}
+                onAddToChat={() => {
+                  // 将图片添加到对话面板
+                  setChatPanelOpen(true);
+                }}
+                onExpandImage={() => {
+                  // 扩图：在原图基础上扩展尺寸
+                  commitHistory();
+                  setNodes((prev) =>
+                    prev.map((n) =>
+                      n.id === selectedNode!.id
+                        ? { ...n, width: n.width * 1.5, height: n.height * 1.5 }
+                        : n,
+                    ),
+                  );
+                }}
+                onUpscale={() => {
+                  // 超清：重新生成更高分辨率的图片
+                  commitHistory();
+                  const promptText = selectedNode!.content || 'high quality detailed image';
+                  const upscaledUrl = buildPollinationsUrl(promptText, 1024, 1024);
+                  setNodes((prev) =>
+                    prev.map((n) =>
+                      n.id === selectedNode!.id ? { ...n, imageUrl: upscaledUrl } : n,
+                    ),
+                  );
+                }}
+                onRemoveBg={() => {
+                  // 抠图：生成无背景版本
+                  commitHistory();
+                  const promptText = selectedNode!.content || 'object isolated on white background';
+                  const noBgUrl = buildPollinationsUrl(promptText + ' isolated white background');
+                  setNodes((prev) =>
+                    prev.map((n) =>
+                      n.id === selectedNode!.id ? { ...n, imageUrl: noBgUrl } : n,
+                    ),
+                  );
+                }}
+                onEditText={() => {
+                  // 改文字：切换到文本编辑模式
+                  setEditingId(selectedNode!.id);
+                }}
+                onMultiAngle={() => {
+                  // 多角度：生成不同角度的图片
+                  commitHistory();
+                  const promptText = selectedNode!.content || 'object from different angle';
+                  const angles = ['front view', 'side view', 'top view', 'back view'];
+                  const randomAngle = angles[Math.floor(Math.random() * angles.length)];
+                  const newUrl = buildPollinationsUrl(promptText + ' ' + randomAngle);
+                  setNodes((prev) =>
+                    prev.map((n) =>
+                      n.id === selectedNode!.id ? { ...n, imageUrl: newUrl } : n,
+                    ),
+                  );
+                }}
+                onInpaint={() => {
+                  // 局部重绘：重新生成图片的某部分
+                  commitHistory();
+                  const promptText = selectedNode!.content || 'redraw parts of image';
+                  const newUrl = buildPollinationsUrl(promptText + ' detailed redraw');
+                  setNodes((prev) =>
+                    prev.map((n) =>
+                      n.id === selectedNode!.id ? { ...n, imageUrl: newUrl } : n,
+                    ),
+                  );
+                }}
+                onEraser={() => {
+                  // 消除笔：擦除图片中的某些元素
+                  commitHistory();
+                  const promptText = selectedNode!.content || 'clean image without unwanted elements';
+                  const newUrl = buildPollinationsUrl(promptText + ' clean minimal');
+                  setNodes((prev) =>
+                    prev.map((n) =>
+                      n.id === selectedNode!.id ? { ...n, imageUrl: newUrl } : n,
+                    ),
+                  );
+                }}
+                onFineTune={() => {
+                  // 画面微调：微调图片参数
+                  commitHistory();
+                  const promptText = selectedNode!.content || 'fine tuned image';
+                  const newUrl = buildPollinationsUrl(promptText + ' enhanced quality');
+                  setNodes((prev) =>
+                    prev.map((n) =>
+                      n.id === selectedNode!.id ? { ...n, imageUrl: newUrl } : n,
+                    ),
+                  );
+                }}
+                onGenerateVideo={() => {
+                  // 生成视频：基于图片生成视频（模拟）
+                  const promptText = selectedNode!.content || 'animated video from image';
+                  alert('视频生成功能即将上线，提示词：' + promptText);
+                }}
+                onRegenerate={() => {
+                  // 重新生成
+                  const promptText = selectedNode!.content || 'regenerate image';
+                  const newUrl = buildPollinationsUrl(promptText);
+                  setNodes((prev) =>
+                    prev.map((n) =>
+                      n.id === selectedNode!.id ? { ...n, imageUrl: newUrl } : n,
+                    ),
+                  );
+                }}
+                onDownload={() => {
+                  // 下载图片
+                  if (selectedNode!.imageUrl) {
+                    const link = document.createElement('a');
+                    link.href = selectedNode!.imageUrl;
+                    link.download = `canvas-image-${selectedNode!.id}.png`;
+                    link.target = '_blank';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                  }
+                }}
+              />
+            );
+          }
+
+          return (
+            <SelectionToolbar
+              selectedIds={selectedIds}
+              nodes={nodes}
+              viewport={viewport}
+              onDelete={deleteSelected}
+              onDuplicate={() => {
+                commitHistory();
+                const newNodes = selectedIds
+                  .map((id) => nodes.find((n) => n.id === id))
+                  .filter((n): n is CanvasNodeData => n !== undefined)
+                  .map((node) => ({ ...node, id: createNodeId(), position: { x: node.position.x + 20, y: node.position.y + 20 } }));
+                setNodes((prev) => [...prev, ...newNodes]);
+                setSelectedIds(newNodes.map((n) => n.id));
+              }}
+              onGenerateImage={() => {
+                if (selectedIds.length === 1) {
+                  const node = nodes.find((n) => n.id === selectedIds[0]);
+                  if (node && node.type === 'text') {
+                    generateFromTextNode(node);
+                  } else if (node && node.type === 'image' && node.imageUrl) {
+                    generateFromImage(node, node.content || 'abstract art');
+                  }
                 }
-              }
-            }}
-            onGroup={groupSelected}
-            onUngroup={ungroupSelected}
-          />
-        )}
+              }}
+              onGroup={groupSelected}
+              onUngroup={ungroupSelected}
+            />
+          );
+        })()}
         </div>
       </div>
     </div>

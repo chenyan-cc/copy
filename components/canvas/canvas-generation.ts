@@ -107,6 +107,6 @@ export async function generateImageByApi(config: GenerationConfig, prompt: strin
 }
 
 // 免费兜底：Pollinations 同步出图，直接返回 URL 由 img 加载
-export function buildPollinationsUrl(prompt: string) {
-  return `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=768&height=432&nologo=true&seed=${Math.floor(Math.random() * 1e9)}`;
+export function buildPollinationsUrl(prompt: string, width = 768, height = 432) {
+  return `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${width}&height=${height}&nologo=true&seed=${Math.floor(Math.random() * 1e9)}`;
 }
