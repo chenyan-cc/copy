@@ -2,42 +2,133 @@
 
 import { useState, useRef, useEffect } from 'react';
 import GenerationComponent from '@/components/generation-component';
+import ImageDetailModal from '@/components/image-detail-modal';
 
-// AI generated image URLs
+interface ImageItem {
+  id?: string;
+  url: string;
+  title: string;
+  prompt: string;
+  model?: string;
+  ratio?: string;
+}
+
 const aiImages = {
-  banner: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20creator%20growth%20plan%20poster%2C%20blue%20gradient%20background%2C%20modern%20tech%20style%2C%20digital%20art&image_size=landscape_16_9',
   discovery: [
-    'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20cyberpunk%20city%20landscape%20neon%20lights%20futuristic%20digital%20art&image_size=landscape_16_9',
-    'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20ancient%20chinese%20beauty%20traditional%20costume%20elegant%20portrait&image_size=portrait_4_3',
-    'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20cute%20robot%20character%20cartoon%20style%203d%20render&image_size=square',
-    'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20abstract%20gradient%20colorful%20minimalist%20wallpaper&image_size=landscape_16_9',
-    'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20festival%20concert%20poster%20vibrant%20colors%20summer%20music&image_size=landscape_16_9',
-    'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20dragon%20boat%20festival%20zongzi%20traditional%20chinese%20food&image_size=landscape_16_9',
-  ],
-  shortVideo: [
-    'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20short%20video%20thumbnail%20cinematic%20scene%20dramatic%20lighting&image_size=portrait_4_3',
-    'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20anime%20style%20character%20dynamic%20pose%20colorful&image_size=portrait_4_3',
-    'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20nature%20landscape%20sunset%20mountains%20cinematic&image_size=portrait_4_3',
-    'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20sci-fi%20space%20station%20futuristic%20interior&image_size=portrait_4_3',
-    'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20fantasy%20forest%20magical%20creatures%20enchanted&image_size=portrait_4_3',
-    'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20urban%20street%20photography%20neon%20night%20city&image_size=portrait_4_3',
-  ],
-  activity: [
-    'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20youth%20creative%20contest%20poster%20modern%20art%20style&image_size=landscape_16_9',
-    'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20summer%20music%20festival%20poster%20vibrant%20colorful&image_size=landscape_4_3',
-    'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20traditional%20festival%20creative%20season%20poster&image_size=landscape_4_3',
-    'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20national%20trend%20design%20contest%20chinese%20style&image_size=landscape_4_3',
-    'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20art%20exhibition%20gallery%20modern%20abstract&image_size=landscape_4_3',
-  ],
+    {
+      url: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20dreamy%20watercolor%20landscape%20mountains%20and%20lake%20soft%20colors&image_size=portrait_4_3',
+      title: '梦幻水彩山水',
+      prompt: 'Dreamy watercolor landscape with mountains and lake, soft pastel colors, artistic rendering, peaceful atmosphere',
+      model: '豆包 Seedream 5.0',
+      ratio: '3:4',
+    },
+    {
+      url: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20cyberpunk%20city%20neon%20lights%20night%20scene&image_size=portrait_4_3',
+      title: '赛博朋克城市',
+      prompt: 'Cyberpunk city with neon lights, futuristic architecture, night scene, atmospheric rain',
+      model: 'Qwen Image 2.0',
+      ratio: '3:4',
+    },
+    {
+      url: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20cute%20cat%20kawaii%20illustration%20soft%20pastel&image_size=square',
+      title: '可爱猫咪插画',
+      prompt: 'Cute cat kawaii illustration, soft pastel colors, chibi style, adorable expression',
+      model: '豆包 Seedream 5.0',
+      ratio: '1:1',
+    },
+    {
+      url: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20traditional%20chinese%20ink%20painting%20landscape&image_size=landscape_16_9',
+      title: '传统水墨画',
+      prompt: 'Traditional Chinese ink painting landscape, misty mountains, poetic atmosphere, monochrome tones',
+      model: '通义万相 2.0',
+      ratio: '16:9',
+    },
+    {
+      url: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20fantasy%20forest%20with%20glowing%20mushrooms%20and%20fireflies&image_size=portrait_4_3',
+      title: '奇幻发光森林',
+      prompt: 'Fantasy forest with glowing mushrooms and fireflies, magical atmosphere, bioluminescent plants',
+      model: 'Qwen Image 2.0',
+      ratio: '3:4',
+    },
+    {
+      url: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20abstract%20fluid%20art%20colorful%20swirls%20gradient&image_size=landscape_16_9',
+      title: '抽象流体艺术',
+      prompt: 'Abstract fluid art with colorful swirls and gradients, dynamic composition, vibrant colors',
+      model: '豆包 Seedream 5.0',
+      ratio: '16:9',
+    },
+    {
+      url: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20ancient%20temple%20at%20sunset%20golden%20light&image_size=portrait_4_3',
+      title: '日落古寺',
+      prompt: 'Ancient temple at sunset with golden light, serene atmosphere, traditional architecture',
+      model: 'Qwen Image 2.0',
+      ratio: '3:4',
+    },
+    {
+      url: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20space%20nebula%20cosmic%20art%20stunning%20colors&image_size=square',
+      title: '宇宙星云',
+      prompt: 'Space nebula cosmic art, stunning colors, deep space photography style, stars and galaxies',
+      model: '通义万相 2.0',
+      ratio: '1:1',
+    },
+    {
+      url: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=AI%20generated%20cherry%20blossom%20garden%20spring%20scene%20pink%20petals&image_size=portrait_4_3',
+      title: '樱花花园',
+      prompt: 'Cherry blossom garden in spring, pink petals falling, romantic atmosphere, soft lighting',
+      model: '豆包 Seedream 5.0',
+      ratio: '3:4',
+    },
+  ] as ImageItem[],
 };
 
-export default function InspirationTab() {
-  const [activeSubTab, setActiveSubTab] = useState<'discovery' | 'short' | 'activity'>('discovery');
+export default function InspirationTab({ onNavigateToGenerate }: { onNavigateToGenerate?: (data: { prompt: string; images: string[] }) => void }) {
+  const [searchQuery, setSearchQuery] = useState('');
   const [showBottomInput, setShowBottomInput] = useState(false);
   const [bottomInputExpanded, setBottomInputExpanded] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<ImageItem | null>(null);
+  const [makeSamePrompt, setMakeSamePrompt] = useState<string | null>(null);
+  const [makeSameImage, setMakeSameImage] = useState<string | null>(null);
+  const [showMakeSameModal, setShowMakeSameModal] = useState(false);
+  const [activeTab] = useState<'discovery'>('discovery');
+  const [collectedImages, setCollectedImages] = useState<ImageItem[]>([]);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
-  // Monitor scroll position to handle sticky header and bottom input visibility
+  const discoveryImages = [...collectedImages, ...aiImages.discovery];
+
+  const filteredImages = discoveryImages.filter(img =>
+    searchQuery === '' ||
+    img.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    img.prompt.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  useEffect(() => {
+    const loadCollectedImages = async () => {
+      try {
+        const response = await fetch('/api/collected-images');
+        if (response.ok) {
+          const data = await response.json();
+          const items: ImageItem[] = (data.data || []).map((item: any) => ({
+            url: item.url,
+            title: item.title,
+            prompt: item.prompt,
+            model: item.model,
+            ratio: item.ratio,
+            id: item.id,
+          }));
+          setCollectedImages(items);
+        }
+      } catch (error) {
+        console.error('Failed to load collected images:', error);
+      }
+    };
+    
+    loadCollectedImages();
+    window.addEventListener('collectedImagesChanged', loadCollectedImages);
+    return () => {
+      window.removeEventListener('collectedImagesChanged', loadCollectedImages);
+    };
+  }, []);
+
   useEffect(() => {
     const container = scrollContainerRef.current;
     if (!container) return;
@@ -48,7 +139,6 @@ export default function InspirationTab() {
 
       setShowBottomInput(shouldShow);
 
-      // If scrolled back to top, collapse expanded bottom input
       if (!shouldShow && bottomInputExpanded) {
         setBottomInputExpanded(false);
       }
@@ -58,101 +148,123 @@ export default function InspirationTab() {
     return () => container.removeEventListener('scroll', handleScroll);
   }, [bottomInputExpanded]);
 
+  const handleImageClick = (image: ImageItem) => {
+    setSelectedImage(image);
+  };
+
+  const handleFavoriteFromDetail = async (imageUrl: string, prompt: string, model?: string, ratio?: string) => {
+    const userStr = localStorage.getItem('user');
+    let userId: string | null = null;
+    let isAdmin = false;
+    if (userStr) {
+      try {
+        const user = JSON.parse(userStr);
+        userId = user.id;
+        isAdmin = user.role === 'ADMIN';
+      } catch {}
+    }
+
+    const collectedStr = localStorage.getItem('collectedImages');
+    let collected: ImageItem[] = [];
+    if (collectedStr) {
+      try {
+        collected = JSON.parse(collectedStr);
+      } catch {}
+    }
+
+    const exists = collected.some(img => img.url === imageUrl);
+    if (!exists) {
+      const newCollected: ImageItem = {
+        url: imageUrl,
+        title: prompt ? prompt.substring(0, 30) + (prompt.length > 30 ? '...' : '') : '收藏图片',
+        prompt,
+        model: model || '未知模型',
+        ratio: ratio || '未知比例',
+      };
+      collected.unshift(newCollected);
+      localStorage.setItem('collectedImages', JSON.stringify(collected));
+      setCollectedImages(collected);
+
+      // 如果是管理员，同步保存到数据库（所有用户可见）
+      if (isAdmin && userId) {
+        try {
+          await fetch('/api/collected-images', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              url: imageUrl,
+              title: newCollected.title,
+              prompt,
+              model: newCollected.model,
+              ratio: newCollected.ratio,
+              userId,
+            }),
+          });
+        } catch (error) {
+          console.error('Failed to save collected image to database:', error);
+        }
+      }
+    } else {
+      collected = collected.filter(img => img.url !== imageUrl);
+      localStorage.setItem('collectedImages', JSON.stringify(collected));
+      setCollectedImages(collected);
+
+      // 如果是管理员，同步从数据库删除
+      if (isAdmin && userId) {
+        try {
+          // 先获取要删除的图片的ID
+          const response = await fetch('/api/collected-images');
+          if (response.ok) {
+            const data = await response.json();
+            const itemToDelete = data.data.find((item: any) => item.url === imageUrl);
+            if (itemToDelete) {
+              await fetch(`/api/collected-images?id=${itemToDelete.id}&userId=${userId}`, {
+                method: 'DELETE',
+              });
+            }
+          }
+        } catch (error) {
+          console.error('Failed to delete collected image from database:', error);
+        }
+      }
+    }
+
+    window.dispatchEvent(new CustomEvent('collectedImagesChanged'));
+  };
+
+  const handleMakeSame = (prompt: string) => {
+    setMakeSamePrompt(prompt);
+    setMakeSameImage(null);
+    setShowMakeSameModal(true);
+  };
+
+  const handleUseAsReference = (prompt: string, imageUrl: string) => {
+    setMakeSamePrompt(prompt);
+    setMakeSameImage(imageUrl);
+    setShowMakeSameModal(true);
+  };
+
+  const handleCloseMakeSame = () => {
+    setShowMakeSameModal(false);
+    setMakeSamePrompt(null);
+    setMakeSameImage(null);
+  };
+
+  console.log('InspirationTab: onNavigateToGenerate is', typeof onNavigateToGenerate);
   return (
     <div ref={scrollContainerRef} className="flex-1 flex flex-col items-center overflow-y-auto relative h-full w-full">
-      {/* Generation Component */}
-      <GenerationComponent />
+      <GenerationComponent onNavigateToGenerate={onNavigateToGenerate} skipGeneration={true} />
 
-      {/* Feature Cards */}
-      <div className="flex gap-3 mt-6 mb-8 px-4">
-        <button className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#15161A] hover:bg-[#1e1f24] transition-colors relative">
-          <div className="w-[40px] h-[40px] rounded-lg bg-gradient-to-br from-[#ff6b6b] to-[#ff8e53] flex items-center justify-center">
-            <span className="text-[16px] font-bold text-white">O</span>
-          </div>
-          <div className="text-left">
-            <div className="flex items-center gap-1.5">
-              <span className="text-[14px] text-white font-medium">Octo</span>
-              <span className="text-[10px] px-1 py-0.5 rounded bg-[rgba(0,200,212,0.2)] text-[#00c8d4]">Beta</span>
-            </div>
-            <span className="text-[12px] text-[#8b8c8f]">Vibe create，创作自然流动</span>
-          </div>
-        </button>
-
-        <button className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#15161A] hover:bg-[#1e1f24] transition-colors">
-          <div className="w-[40px] h-[40px] rounded-lg bg-gradient-to-br from-[#667eea] to-[#764ba2] flex items-center justify-center">
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-              <rect x="3" y="3" width="14" height="14" rx="2" stroke="white" strokeWidth="1.5" />
-              <path d="M7 7h6M7 10h6M7 13h4" stroke="white" strokeWidth="1" strokeLinecap="round" />
-            </svg>
-          </div>
-          <div className="text-left">
-            <span className="text-[14px] text-white font-medium">无限画布</span>
-            <span className="text-[12px] text-[#8b8c8f] block">自由创作</span>
-          </div>
-        </button>
-
-        <button className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#15161A] hover:bg-[#1e1f24] transition-colors">
-          <div className="w-[40px] h-[40px] rounded-lg bg-gradient-to-br from-[#00c8d4] to-[#0088aa] flex items-center justify-center">
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-              <path d="M2 10h6l3-6 5 12 2-6h2" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
-          <div className="text-left">
-            <span className="text-[14px] text-white font-medium">Agent 模式</span>
-            <span className="text-[12px] text-[#8b8c8f] block">S2.0视频创作</span>
-          </div>
-        </button>
-
-        <button className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#15161A] hover:bg-[#1e1f24] transition-colors">
-          <div className="w-[40px] h-[40px] rounded-lg bg-gradient-to-br from-[#f093fb] to-[#f5576c] flex items-center justify-center">
-            <span className="text-[16px] font-bold text-white">4.1</span>
-          </div>
-          <div className="text-left">
-            <span className="text-[14px] text-white font-medium">图片生成</span>
-            <span className="text-[12px] text-[#8b8c8f] block">智能美学提升</span>
-          </div>
-        </button>
-
-        <button className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#15161A] hover:bg-[#1e1f24] transition-colors">
-          <div className="w-[40px] h-[40px] rounded-lg bg-gradient-to-br from-[#4facfe] to-[#00f2fe] flex items-center justify-center">
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-              <path d="M5 3v14l12-7L5 3z" fill="white" />
-            </svg>
-          </div>
-          <div className="text-left">
-            <span className="text-[14px] text-white font-medium">视频生成</span>
-            <span className="text-[12px] text-[#8b8c8f] block">一键到顶</span>
-          </div>
-        </button>
-      </div>
-
-      {/* Sticky Tab Navigation */}
+      {/* Sub-tabs Navigation */}
       <div className="sticky top-0 z-40 w-full bg-[#0F0F12]" style={{ left: 0, right: 0 }}>
         <div className="flex items-center gap-4 py-3" style={{ paddingLeft: '100px', paddingRight: '16px', maxWidth: '100%', width: '100%' }}>
-          <button
-            onClick={() => setActiveSubTab('discovery')}
-            className={`px-4 py-2 rounded-lg text-[14px] transition-colors ${
-              activeSubTab === 'discovery' ? 'bg-[#25272c] text-white font-medium' : 'text-[#8b8c8f] hover:text-white'
-            }`}
-          >
-            发现
-          </button>
-          <button
-            onClick={() => setActiveSubTab('short')}
-            className={`px-4 py-2 rounded-lg text-[14px] transition-colors ${
-              activeSubTab === 'short' ? 'bg-[#25272c] text-white font-medium' : 'text-[#8b8c8f] hover:text-white'
-            }`}
-          >
-            短片
-          </button>
-          <button
-            onClick={() => setActiveSubTab('activity')}
-            className={`px-4 py-2 rounded-lg text-[14px] transition-colors ${
-              activeSubTab === 'activity' ? 'bg-[#25272c] text-white font-medium' : 'text-[#8b8c8f] hover:text-white'
-            }`}
-          >
-            活动
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              className="px-4 py-2 text-[14px] font-medium text-white"
+            >
+              发现
+            </button>
+          </div>
           <div className="flex items-center gap-2 ml-auto">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
               <circle cx="6" cy="6" r="5" stroke="#8b8c8f" strokeWidth="1.2" />
@@ -160,58 +272,66 @@ export default function InspirationTab() {
             </svg>
             <input
               type="text"
-              placeholder="二次元"
+              placeholder="搜索图片..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
               className="w-[140px] h-[32px] px-3 rounded-lg bg-[#1a1b1e] border border-[rgba(255,255,255,0.1)] text-[13px] text-white placeholder:text-[#8b8c8f] outline-none"
             />
           </div>
         </div>
       </div>
 
-      {/* Discovery Content */}
-      {activeSubTab === 'discovery' && (
-        <div className="w-full px-4 pb-8" style={{ paddingLeft: '100px', paddingRight: '16px' }}>
-          {/* Banner */}
-          <div className="relative w-full h-[200px] rounded-2xl overflow-hidden mb-6">
-            <img
-              src={aiImages.banner}
-              alt="creator plan"
-              className="w-full h-full object-cover"
-              onError={(e) => {
-                const target = e.target as HTMLImageElement;
-                target.style.display = 'none';
-                target.parentElement!.style.background = 'linear-gradient(to right, #2d4a7a, #1a2a4a)';
-              }}
-            />
-            <div className="absolute inset-0 flex flex-col justify-end p-6 bg-gradient-to-t from-black/60 to-transparent">
-              <span className="text-[10px] px-2 py-0.5 rounded bg-[#ffe066] text-black w-fit mb-2">本视觉</span>
-              <h3 className="text-[24px] font-bold text-white leading-tight">创作者成长计划</h3>
-              <p className="text-[14px] text-white/80 mt-2">即梦AI 创作者成长计划 · 新视觉</p>
-            </div>
+      {/* Image Grid */}
+      <div className="w-full px-4 pb-8" style={{ paddingLeft: '100px', paddingRight: '16px' }}>
+        {/* Discovery tab content */}
+        {filteredImages.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-20">
+            <svg width="64" height="64" viewBox="0 0 64 64" fill="none" className="mb-4">
+              <circle cx="28" cy="28" r="16" stroke="#8b8c8f" strokeWidth="2" />
+              <path d="M40 40l16 16" stroke="#8b8c8f" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+            <p className="text-[14px] text-[#8b8c8f]">未找到相关图片</p>
+            <button
+              onClick={() => setSearchQuery('')}
+              className="mt-3 px-4 py-2 rounded-lg bg-[#25272c] text-[13px] text-white hover:bg-[#303238] transition-colors"
+            >
+              清除搜索
+            </button>
           </div>
-
-          {/* Image Grid */}
+        ) : (
           <div className="grid grid-cols-4 gap-3">
-            {/* Large card */}
-            <div className="col-span-2 row-span-2 relative rounded-xl overflow-hidden aspect-square">
+            {/* Featured image (first one) */}
+            <div
+              className="col-span-2 row-span-2 relative rounded-xl overflow-hidden aspect-square cursor-pointer group"
+              onClick={() => handleImageClick(filteredImages[0])}
+            >
               <img
-                src={aiImages.discovery[0]}
-                alt="discovery 1"
-                className="w-full h-full object-cover"
+                src={filteredImages[0].url}
+                alt={filteredImages[0].title}
+                className="w-full h-full object-cover transition-transform group-hover:scale-105"
                 onError={(e) => {
                   const target = e.target as HTMLImageElement;
                   target.style.display = 'none';
                   target.parentElement!.style.background = 'linear-gradient(to bottom right, #1a3a5a, #0a1a2a)';
                 }}
               />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+              <div className="absolute bottom-3 left-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity">
+                <p className="text-[13px] text-white font-medium truncate">{filteredImages[0].title}</p>
+              </div>
             </div>
 
-            {/* Small cards */}
-            {aiImages.discovery.slice(1).map((img, i) => (
-              <div key={i} className="relative rounded-xl overflow-hidden aspect-square group cursor-pointer">
+            {/* Other images */}
+            {filteredImages.slice(1).map((img, i) => (
+              <div
+                key={i}
+                className="relative rounded-xl overflow-hidden aspect-square group cursor-pointer"
+                onClick={() => handleImageClick(img)}
+              >
                 <img
-                  src={img}
-                  alt={`discovery ${i + 2}`}
-                  className="w-full h-full object-cover"
+                  src={img.url}
+                  alt={img.title}
+                  className="w-full h-full object-cover transition-transform group-hover:scale-105"
                   onError={(e) => {
                     const target = e.target as HTMLImageElement;
                     target.style.display = 'none';
@@ -221,116 +341,84 @@ export default function InspirationTab() {
                       'from-[#3a2a1a] to-[#2a1a0a]',
                       'from-[#1a2a3a] to-[#0a1a2a]',
                       'from-[#3a1a2a] to-[#2a0a1a]',
+                      'from-[#2a3a1a] to-[#1a2a0a]',
+                      'from-[#1a2a4a] to-[#0a1a3a]',
+                      'from-[#3a2a3a] to-[#2a1a2a]',
                     ];
                     target.parentElement!.className = `relative rounded-xl overflow-hidden aspect-square group cursor-pointer bg-gradient-to-br ${colors[i]}`;
                   }}
                 />
-                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+                <div className="absolute bottom-2 left-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <p className="text-[12px] text-white font-medium truncate">{img.title}</p>
+                </div>
               </div>
             ))}
           </div>
-        </div>
+        )}
+      </div>
+
+      {/* Image Detail Modal */}
+      {selectedImage && (
+        <ImageDetailModal
+          imageUrl={selectedImage.url}
+          title={selectedImage.title}
+          prompt={selectedImage.prompt}
+          model={selectedImage.model}
+          ratio={selectedImage.ratio}
+          onClose={() => setSelectedImage(null)}
+          onMakeSame={handleMakeSame}
+          onUseAsReference={handleUseAsReference}
+          onFavorite={handleFavoriteFromDetail}
+          isFavorite={collectedImages.some(img => img.url === selectedImage.url)}
+        />
       )}
 
-      {/* Short Video Content */}
-      {activeSubTab === 'short' && (
-        <div className="w-full px-4 pb-8" style={{ paddingLeft: '100px', paddingRight: '16px' }}>
-          <div className="grid grid-cols-3 gap-4">
-            {aiImages.shortVideo.map((img, i) => (
-              <div key={i} className="relative rounded-xl overflow-hidden aspect-[9/16] group cursor-pointer">
-                <img
-                  src={img}
-                  alt={`short video ${i + 1}`}
-                  className="w-full h-full object-cover"
-                  onError={(e) => {
-                    const target = e.target as HTMLImageElement;
-                    target.style.display = 'none';
-                    const bgClass = i % 2 === 0 ? 'from-[#1a2a4a] to-[#0a1a2a]' : 'from-[#2a1a3a] to-[#1a0a2a]';
-                    target.parentElement!.className = `relative rounded-xl overflow-hidden aspect-[9/16] group cursor-pointer bg-gradient-to-b ${bgClass}`;
-                  }}
-                />
-                {/* Duration badge */}
-                <div className="absolute bottom-3 left-3 px-2 py-1 rounded bg-black/60 text-[11px] text-white">
-                  00:{10 + i * 5}
-                </div>
-                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Activity Content */}
-      {activeSubTab === 'activity' && (
-        <div className="w-full px-4 pb-8" style={{ paddingLeft: '100px', paddingRight: '16px' }}>
-          <div className="space-y-4">
-            {/* Activity Banner */}
-            <div className="relative w-full h-[160px] rounded-2xl overflow-hidden">
-              <img
-                src={aiImages.activity[0]}
-                alt="activity banner"
-                className="w-full h-full object-cover"
-                onError={(e) => {
-                  const target = e.target as HTMLImageElement;
-                  target.style.display = 'none';
-                  target.parentElement!.style.background = 'linear-gradient(to right, #4a2a1a, #2a1a0a)';
-                }}
-              />
-              <div className="absolute inset-0 flex items-center p-6 bg-gradient-to-r from-black/50 to-transparent">
-                <div>
-                  <span className="text-[10px] px-2 py-0.5 rounded bg-[#ff6b6b] text-white w-fit mb-2">热门活动</span>
-                  <h3 className="text-[20px] font-bold text-white">即梦AI青年创意大赛</h3>
-                  <p className="text-[13px] text-white/70 mt-1">大学生广告艺术学院奖 × 即梦AI</p>
-                  <div className="mt-3 flex items-center gap-2">
-                    <span className="text-[12px] text-[#00c8d4]">已有 3029 人参与</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Activity Cards */}
-            <div className="grid grid-cols-2 gap-4">
-              {aiImages.activity.slice(1).map((img, index) => {
-                const titles = ['夏日音乐会', '端午创作季', '国潮设计大赛', 'AI艺术展'];
-                const participants = ['1,234', '892', '2,156', '567'];
-                return (
-                  <div key={index} className="relative h-[120px] rounded-xl overflow-hidden cursor-pointer group">
-                    <img
-                      src={img}
-                      alt={titles[index]}
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        const target = e.target as HTMLImageElement;
-                        target.style.display = 'none';
-                        const colors = [
-                          'from-[#ff6b6b] to-[#ff8e53]',
-                          'from-[#4facfe] to-[#00f2fe]',
-                          'from-[#f093fb] to-[#f5576c]',
-                          'from-[#667eea] to-[#764ba2]',
-                        ];
-                        target.parentElement!.className = `relative h-[120px] rounded-xl overflow-hidden cursor-pointer group bg-gradient-to-br ${colors[index]}`;
-                      }}
-                    />
-                    <div className="absolute inset-0 bg-black/40 group-hover:bg-black/30 transition-colors p-4 flex flex-col justify-end">
-                      <h4 className="text-[16px] font-bold text-white">{titles[index]}</h4>
-                      <p className="text-[12px] text-white/80 mt-1">{participants[index]} 人参与</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Fixed Bottom Input */}
+      {/* Bottom Input */}
       {showBottomInput && (
         <div className="fixed bottom-6 left-[80px] right-0 flex justify-center z-30 transition-all duration-300">
           <GenerationComponent
             variant="compact"
             expanded={bottomInputExpanded}
             onExpandedChange={setBottomInputExpanded}
+            initialValue={makeSamePrompt || undefined}
+            onNavigateToGenerate={onNavigateToGenerate}
+            skipGeneration={true}
           />
+        </div>
+      )}
+
+      {/* Make Same Modal - Popup GenerationComponent */}
+      {showMakeSameModal && (
+        <div
+          className="fixed inset-0 z-[100] flex items-end justify-center pointer-events-none"
+        >
+          {/* Modal Content */}
+          <div
+            className="relative w-[704px] mb-[100px] z-10 pointer-events-auto"
+          >
+            {/* Close Button */}
+            <button
+              onClick={handleCloseMakeSame}
+              className="absolute -top-10 right-0 w-8 h-8 rounded-full bg-[rgba(255,255,255,0.1)] flex items-center justify-center text-white hover:bg-[rgba(255,255,255,0.2)] transition-colors"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+              </svg>
+            </button>
+            
+            {/* GenerationComponent */}
+            <div className="bg-[#1B1C21] rounded-2xl p-4 shadow-[0_8px_32px_rgba(0,0,0,0.6)]">
+              <GenerationComponent
+                variant="full"
+                showTitle={false}
+                initialValue={makeSamePrompt || undefined}
+                initialImage={makeSameImage || undefined}
+                onNavigateToGenerate={onNavigateToGenerate}
+                skipGeneration={true}
+              />
+            </div>
+          </div>
         </div>
       )}
     </div>

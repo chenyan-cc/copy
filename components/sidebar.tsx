@@ -1,20 +1,28 @@
 'use client';
 
+import { Link2, WandSparkles } from 'lucide-react';
+import { useState } from 'react';
+
 interface SidebarProps {
   activeItem?: string;
   onItemClick?: (item: string) => void;
   onLoginClick?: () => void;
   onToggleHistory?: () => void;
   historyExpanded?: boolean;
+  currentUser?: any;
+  onLogout?: () => void;
 }
 
-export default function Sidebar({ activeItem = '灵感', onItemClick, onLoginClick, onToggleHistory, historyExpanded = false }: SidebarProps) {
-  const navItems = [
+export default function Sidebar({ activeItem = '灵感', onItemClick, onLoginClick, onToggleHistory, historyExpanded = false, currentUser, onLogout }: SidebarProps) {
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  const navItems: { key: string; icon: string; label: string; badge?: string }[] = [
     { key: '灵感', icon: 'home', label: '灵感' },
     { key: '生成', icon: 'generate', label: '生成' },
     { key: '资产', icon: 'assets', label: '资产' },
     { key: '画布', icon: 'canvas', label: '画布' },
-    { key: '技能', icon: 'skills', label: '技能', badge: 'Beta' },
+    { key: '压缩', icon: 'compress', label: '压缩' },
+    { key: '连接器', icon: 'connectors', label: '连接器' },
+    { key: '技能', icon: 'skills', label: '技能' },
   ];
 
   const renderIcon = (icon: string, active: boolean) => {
@@ -43,16 +51,20 @@ export default function Sidebar({ activeItem = '灵感', onItemClick, onLoginCli
       case 'canvas':
         return (
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-            <path d="M4 4h12v12H4z" stroke={color} strokeWidth="1.5" />
-            <path d="M4 8h12" stroke={color} strokeWidth="1" />
-            <path d="M8 8v8" stroke={color} strokeWidth="1" />
+            <rect x="2" y="4" width="16" height="12" rx="2" stroke={color} strokeWidth="1.5" />
+            <path d="M6 4V3a1 1 0 011-1h6a1 1 0 011 1v1" stroke={color} strokeWidth="1.5" />
+            <circle cx="10" cy="10" r="2" stroke={color} strokeWidth="1.2" />
           </svg>
         );
       case 'skills':
+        return <WandSparkles size={20} color={color} />;
+      case 'connectors':
+        return <Link2 size={20} color={color} />;
+      case 'compress':
         return (
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-            <path d="M10 3l1.76 3.57L16 7.27l-3 2.91.71 4.12L10 12.27 6.29 14.3l.71-4.12-3-2.91 4.24-.7L10 3z" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M14 14l1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2z" stroke={color} strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M7 3H3v4M13 3h4v4M7 17H3v-4m10 4h4v-4" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M7 7l-4-4m10 4 4-4M7 13l-4 4m10-4 4 4" stroke={color} strokeWidth="1.2" strokeLinecap="round" />
           </svg>
         );
       default:
@@ -121,41 +133,61 @@ export default function Sidebar({ activeItem = '灵感', onItemClick, onLoginCli
 
       {/* Bottom section */}
       <div className="flex flex-col items-center w-full pb-2">
-        {/* Member info */}
-        <button className="flex flex-col items-center mb-1">
-          <span className="text-[#00c8d4] text-[10px] font-medium">+100</span>
-          <span className="text-[#8b8c8f] text-[10px]">1元会员</span>
-        </button>
-
-        {/* Separator */}
-        <div className="w-[32px] h-[1px] bg-[rgba(255,255,255,0.06)] my-1" />
-
-        {/* Avatar */}
-        <button className="w-[32px] h-[32px] rounded-full bg-[#3a3b3e] flex items-center justify-center mb-1">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-            <circle cx="8" cy="6" r="3" stroke="#8b8c8f" strokeWidth="1.2" />
-            <path d="M2 14c0-3.31 2.69-6 6-6s6 2.69 6 6" stroke="#8b8c8f" strokeWidth="1.2" strokeLinecap="round" />
-          </svg>
-        </button>
 
         {/* Login button */}
-        <button
-          onClick={onLoginClick}
-          className="w-[32px] h-[32px] rounded-full bg-[rgba(0,200,212,0.1)] flex items-center justify-center mb-1 hover:bg-[rgba(0,200,212,0.2)] transition-colors"
-        >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-            <path d="M8 3l1.5 3.06L13 6.5l-2.5 2.44L11 12.5 8 10.94 5 12.5l.5-3.56L3 6.5l3.5-.44L8 3z" fill="#00c8d4" />
-          </svg>
-        </button>
+        {currentUser ? (
+          <div className="relative">
+            <button
+              onClick={() => setShowUserMenu(!showUserMenu)}
+              className="w-[32px] h-[32px] rounded-full bg-gradient-to-br from-[#00c8d4] to-[#0088aa] flex items-center justify-center mb-1 hover:opacity-80 transition-opacity"
+            >
+              <span className="text-[14px] font-bold text-white">{currentUser.username?.[0]?.toUpperCase() || 'U'}</span>
+            </button>
 
-        {/* More button (three dots) */}
-        <button className="w-[32px] h-[32px] flex items-center justify-center rounded-lg hover:bg-[rgba(255,255,255,0.06)] transition-colors">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-            <circle cx="8" cy="3" r="1" fill="#8b8c8f" />
-            <circle cx="8" cy="8" r="1" fill="#8b8c8f" />
-            <circle cx="8" cy="13" r="1" fill="#8b8c8f" />
-          </svg>
-        </button>
+            {showUserMenu && (
+              <div className="absolute bottom-full left-0 mb-2 w-[180px] bg-[#25272c] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.4)] border border-[rgba(255,255,255,0.06)] overflow-hidden z-50">
+                <div className="px-3 py-2.5 border-b border-[rgba(255,255,255,0.06)]">
+                  <p className="text-[13px] text-white font-medium truncate">{currentUser.username}</p>
+                  <p className="text-[11px] text-[#8b8c8f] truncate">{currentUser.email}</p>
+                  {currentUser.role === 'ADMIN' && (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-[rgba(0,200,212,0.2)] text-[#00c8d4] mt-1 inline-block">管理员</span>
+                  )}
+                </div>
+                {currentUser.role === 'ADMIN' && (
+                  <a
+                    href="/admin"
+                    className="flex items-center gap-2 px-3 py-2 text-[13px] text-[#b0b1b4] hover:bg-[rgba(255,255,255,0.06)] transition-colors"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                      <path d="M7 1a6 6 0 100 12A6 6 0 007 1z" stroke="currentColor" strokeWidth="1.2" />
+                      <path d="M7 4v3M7 9v1" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+                    </svg>
+                    管理后台
+                  </a>
+                )}
+                <button
+                  onClick={() => { setShowUserMenu(false); onLogout?.(); }}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-[#ff4757] hover:bg-[rgba(255,71,87,0.1)] transition-colors"
+                >
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                    <path d="M5 2H3a1 1 0 00-1 1v8a1 1 0 001 1h2M9 5l2 2-2 2M11 7H5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  退出登录
+                </button>
+              </div>
+            )}
+          </div>
+        ) : (
+          <button
+            onClick={onLoginClick}
+            className="w-[32px] h-[32px] rounded-full bg-[rgba(0,200,212,0.1)] flex items-center justify-center mb-1 hover:bg-[rgba(0,200,212,0.2)] transition-colors"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <path d="M8 3l1.5 3.06L13 6.5l-2.5 2.44L11 12.5 8 10.94 5 12.5l.5-3.56L3 6.5l3.5-.44L8 3z" fill="#00c8d4" />
+            </svg>
+          </button>
+        )}
+
       </div>
     </div>
   );

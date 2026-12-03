@@ -2,14 +2,14 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 
-// Model options
-const imageModels = [
-  { key: '4.5', label: '图片 4.5', desc: '强化一致性、风格与图文响应' },
-  { key: '4.1', label: '图片 4.1', desc: '更专业的创意、美学和一致性保持' },
-  { key: '4.0', label: '图片 4.0', desc: '支持多参考图、系列组图生成', selected: true },
-  { key: '3.1', label: '图片 3.1', desc: '丰富的美学多样性，画面更鲜明生动' },
-  { key: '3.0', label: '图片 3.0', desc: '影视质感，文字更准，直出2k高清图' },
-];
+// Model interface for backend models
+interface ModelOption {
+  id: string;
+  name: string;
+  key: string;
+  description: string;
+  category: string;
+}
 
 const resolutionOptions = [
   { key: '2k', label: '高清 2K', selected: true },
@@ -28,7 +28,6 @@ const creationTypes = [
 ];
 
 const aspectRatios = [
-  { key: 'smart', label: '智能', icon: true },
   { key: '21:9', label: '21:9' },
   { key: '16:9', label: '16:9' },
   { key: '3:2', label: '3:2' },
@@ -56,14 +55,20 @@ export interface GenerationComponentProps {
   }) => void;
   onUpload?: (files: FileList) => void;
   className?: string;
-  variant?: 'full' | 'compact'; // full: 带标题的完整版, compact: 底部固定的简化版
-  expanded?: boolean; // For compact variant: whether the input area is expanded
-  onExpandedChange?: (expanded: boolean) => void; // Callback when compact expand/collapse
-  placeholder?: string; // Custom placeholder text for the input
-  showTitle?: boolean; // Whether to show the title "开启你的..." (default: true)
+  variant?: 'full' | 'compact';
+  expanded?: boolean;
+  onExpandedChange?: (expanded: boolean) => void;
+  placeholder?: string;
+  showTitle?: boolean;
+  onNavigateToGenerate?: (data: { prompt: string; images: string[]; ratio?: string; count?: number; resolution?: string; referenceImageUrl?: string; modelKey?: string }) => void;
+  initialValue?: string;
+  initialImage?: string;
+  skipGeneration?: boolean;
+  isGenerating?: boolean;
+  onStop?: () => void;
 }
 
-export default function GenerationComponent({ onGenerate, onUpload, className = '', variant = 'full', expanded, onExpandedChange, placeholder, showTitle = true }: GenerationComponentProps) {
+export default function GenerationComponent({ onGenerate, onUpload, className = '', variant = 'full', expanded, onExpandedChange, placeholder, showTitle = true, onNavigateToGenerate, initialValue, initialImage, skipGeneration, isGenerating, onStop }: GenerationComponentProps) {
   const [selectedMode, setSelectedMode] = useState('Agent 模式');
   const [modeDropdownOpen, setModeDropdownOpen] = useState(false);
   const [inputModeDropdownOpen, setInputModeDropdownOpen] = useState(false);
@@ -71,13 +76,61 @@ export default function GenerationComponent({ onGenerate, onUpload, className = 
   const [skillsDropdownOpen, setSkillsDropdownOpen] = useState(false);
   const [atDropdownOpen, setAtDropdownOpen] = useState(false);
   const [autoMode, setAutoMode] = useState(true);
-  const [selectedRatio, setSelectedRatio] = useState('smart');
-  const [inputValue, setInputValue] = useState('');
+  const [selectedRatio, setSelectedRatio] = useState('1:1');
+  const [selectedCount, setSelectedCount] = useState(2);
+  const [inputValue, setInputValue] = useState(initialValue || '');
   const [modelDropdownOpen, setModelDropdownOpen] = useState(false);
-  const [selectedModel, setSelectedModel] = useState('图片 4.0');
+  const [selectedModel, setSelectedModel] = useState('');
+  const [selectedModelKey, setSelectedModelKey] = useState('');
   const [resolutionDropdownOpen, setResolutionDropdownOpen] = useState(false);
   const [selectedResolution, setSelectedResolution] = useState('高清 2K');
-  const [uploadedImages, setUploadedImages] = useState<string[]>([]);
+  // Fetch models from backend
+  const [imageModels, setImageModels] = useState<ModelOption[]>([]);
+  useEffect(() => {
+    const fetchModels = async () => {
+      try {
+        const res = await fetch('/api/models?category=image');
+        if (res.ok) {
+          const data = await res.json();
+          const models = data.data || [];
+          setImageModels(models);
+          // Set first model as default if none selected
+          if (models.length > 0 && !selectedModel) {
+            // 检查 localStorage 中是否有保存的模型
+            const savedModelKey = localStorage.getItem('selectedModelKey');
+            const savedModel = models.find((m: ModelOption) => m.key === savedModelKey);
+            if (savedModel) {
+              setSelectedModel(savedModel.name);
+              setSelectedModelKey(savedModel.key);
+            } else {
+              setSelectedModel(models[0].name);
+              setSelectedModelKey(models[0].key);
+            }
+          }
+        }
+      } catch (error) {
+        console.error('Failed to fetch models:', error);
+      }
+    };
+    fetchModels();
+  }, []);
+
+  // 组件挂载后从 localStorage 恢复用户选择（避免 hydration 不匹配）
+  useEffect(() => {
+    const savedRatio = localStorage.getItem('selectedRatio');
+    if (savedRatio) {
+      setSelectedRatio(savedRatio);
+    }
+    const savedResolution = localStorage.getItem('selectedResolution');
+    if (savedResolution) {
+      setSelectedResolution(savedResolution);
+    }
+  }, []);
+  // uploadedImages: { preview: Data URL for display, url: Qiniu URL after upload }
+  const [uploadedImages, setUploadedImages] = useState<{ preview: string; url?: string }[]>(
+    initialImage ? [{ preview: initialImage, url: initialImage }] : []
+  );
+  const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const modeRef = useRef<HTMLDivElement>(null);
   const autoRef = useRef<HTMLDivElement>(null);
@@ -141,18 +194,61 @@ export default function GenerationComponent({ onGenerate, onUpload, className = 
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (files) {
-      onUpload?.(files);
-      Array.from(files).forEach(file => {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          if (event.target?.result) {
-            setUploadedImages(prev => [...prev, event.target!.result as string]);
+    if (!files || files.length === 0) return;
+
+    const fileList = Array.from(files);
+    // 重置 input 以支持重复选择同一文件
+    e.target.value = '';
+    onUpload?.(files);
+    setIsUploading(true);
+
+    // 异步上传：立即显示预览，后台上传到七牛云
+    const uploadAll = async () => {
+      for (const file of fileList) {
+        // 先读取本地预览
+        const preview = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = (ev) => resolve(ev.target!.result as string);
+          reader.onerror = () => reject(new Error('FileReader failed'));
+          reader.readAsDataURL(file);
+        });
+
+        // 插入占位预览（无 url = 加载中）
+        setUploadedImages(prev => [...prev, { preview }]);
+
+        // 上传到七牛云
+        try {
+          const formData = new FormData();
+          formData.append('file', file);
+          const res = await fetch('/api/upload', { method: 'POST', body: formData });
+          const json = await res.json();
+          if (res.ok && json.url) {
+            // 替换匹配的占位项，写入 url
+            setUploadedImages(prev => {
+              const next = [...prev];
+              const idx = next.findIndex(item => item.preview === preview && !item.url);
+              if (idx !== -1) next[idx] = { preview, url: json.url };
+              return next;
+            });
+          } else {
+            // 上传失败：删除占位预览
+            console.error('七牛上传失败:', json.error || res.status);
+            setUploadedImages(prev => prev.filter(item => item.preview !== preview));
+            alert(`图片上传失败: ${json.error || '请重试'}`);
           }
-        };
-        reader.readAsDataURL(file);
-      });
-    }
+        } catch (err: any) {
+          console.error('上传异常:', err);
+          setUploadedImages(prev => prev.filter(item => item.preview !== preview));
+          alert(`图片上传失败: 网络错误，请重试`);
+        }
+      }
+      setIsUploading(false);
+    };
+
+    uploadAll().catch(err => {
+      console.error('上传流程异常:', err);
+      setIsUploading(false);
+    });
   };
 
   const removeImage = (index: number) => {
@@ -160,16 +256,29 @@ export default function GenerationComponent({ onGenerate, onUpload, className = 
   };
 
   const handleGenerate = () => {
-    if (inputValue.trim()) {
-      onGenerate?.(inputValue, {
-        mode: selectedMode,
-        contentType: 'image',
-        ratio: selectedRatio,
-        model: selectedModel,
-        resolution: selectedResolution,
-      });
-      setInputValue('');
-    }
+    if (!inputValue.trim()) return;
+    
+    const prompt = inputValue;
+    setInputValue('');
+
+    // 取第一张已上传至七牛的图片 URL 作为参考图（图生图模式）
+    const referenceImageUrl = uploadedImages.find(img => img.url)?.url;
+
+    // 提交后清空已上传图片
+    setUploadedImages([]);
+    
+    console.log('GenerationComponent: handleGenerate called, selectedModelKey:', selectedModelKey, 'selectedModel:', selectedModel);
+    onNavigateToGenerate?.({ prompt, images: [], ratio: selectedRatio, count: selectedCount, resolution: selectedResolution, referenceImageUrl, modelKey: selectedModelKey });
+    
+    // 保留原有回调兼容
+    const promptWithRatio = `${prompt} --ar ${selectedRatio}`;
+    onGenerate?.(promptWithRatio, {
+      mode: selectedMode,
+      contentType: 'image',
+      ratio: selectedRatio,
+      model: selectedModel,
+      resolution: selectedResolution,
+    });
   };
 
   const handleInputClick = () => {
@@ -263,7 +372,12 @@ export default function GenerationComponent({ onGenerate, onUpload, className = 
                 <div className="flex gap-2 mb-3 flex-wrap">
                   {uploadedImages.map((img, index) => (
                     <div key={index} className="relative w-[56px] h-[56px] rounded-lg overflow-hidden">
-                      <img src={img} alt={`uploaded-${index}`} className="w-full h-full object-cover" />
+                      <img src={img.preview} alt={`uploaded-${index}`} className="w-full h-full object-cover" />
+                      {!img.url && (
+                        <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                          <div className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin" />
+                        </div>
+                      )}
                       <button
                         onClick={() => removeImage(index)}
                         className="absolute top-0.5 right-0.5 w-[16px] h-[16px] rounded-full bg-[rgba(0,0,0,0.6)] flex items-center justify-center"
@@ -281,6 +395,7 @@ export default function GenerationComponent({ onGenerate, onUpload, className = 
               <div className="flex items-start gap-4">
                 {/* Upload Button */}
                 <button
+                  type="button"
                   onClick={handleUploadClick}
                   className="w-[56px] h-[70px] rounded-xl bg-[#3a3c42] flex items-center justify-center flex-shrink-0 hover:bg-[#45474e] transition-all -rotate-[15deg] hover:rotate-0"
                 >
@@ -358,6 +473,66 @@ export default function GenerationComponent({ onGenerate, onUpload, className = 
                     )}
                   </div>
 
+                  {/* Model Selection Button - compact version */}
+                  <div className="relative" ref={modelRef}>
+                    <button
+                      onClick={toggleModel}
+                      className="flex items-center gap-1.5 h-[32px] px-3 rounded-full bg-transparent hover:bg-[rgba(255,255,255,0.06)] transition-colors"
+                    >
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                        <path d="M8 2l6 3v6l-6 3-6-3V5l6-3z" stroke="#6b6c70" strokeWidth="1.2" />
+                      </svg>
+                      <span className="text-[13px] text-[#b0b1b4]">{selectedModel || '选择模型'}</span>
+                      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" className={`transition-transform ${modelDropdownOpen ? 'rotate-180' : ''}`}>
+                        <path d="M3 4.5l3 3 3-3" stroke="#6b6c70" strokeWidth="1.2" strokeLinecap="round" />
+                      </svg>
+                    </button>
+
+                    {modelDropdownOpen && imageModels.length > 0 && (
+                      <div className={`absolute left-0 w-[280px] bg-[#25272c] rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.4)] border border-[rgba(255,255,255,0.06)] overflow-hidden z-50 ${
+                        modelDirection === 'up' ? 'bottom-full mb-2' : 'top-full mt-2'
+                      }`}>
+                        <div className="py-2 max-h-[300px] overflow-y-auto">
+                          {imageModels.map((model) => (
+                            <button
+                              key={model.key}
+                              onClick={() => {
+                                setSelectedModel(model.name);
+                                setSelectedModelKey(model.key);
+                                localStorage.setItem('selectedModelKey', model.key);
+                                setModelDropdownOpen(false);
+                              }}
+                              className={`w-full px-4 py-3 flex items-center justify-between transition-colors ${
+                                model.key === selectedModelKey
+                                  ? 'bg-[#2d2f34]'
+                                  : 'hover:bg-[rgba(255,255,255,0.04)]'
+                              }`}
+                            >
+                              <div className="flex items-center gap-3">
+                                <div className="w-[32px] h-[32px] rounded-lg bg-[#35373c] flex items-center justify-center">
+                                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                                    <path d="M8 2l6 3v6l-6 3-6-3V5l6-3z" fill="#00c8d4" />
+                                  </svg>
+                                </div>
+                                <div className="text-left">
+                                  <div className="text-[13px] text-white font-medium">{model.name}</div>
+                                  {model.description && (
+                                    <div className="text-[11px] text-[#8b8c8f] mt-0.5">{model.description}</div>
+                                  )}
+                                </div>
+                              </div>
+                              {model.key === selectedModelKey && (
+                                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                                  <path d="M4 8l3 3 5-5" stroke="#00c8d4" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                                </svg>
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
                   {/* Custom Button */}
                   <div className="relative" ref={autoRef}>
                     <button
@@ -388,30 +563,21 @@ export default function GenerationComponent({ onGenerate, onUpload, className = 
                             </div>
                           </div>
 
-                          {/* Aspect Ratio */}
+                          {/* Count Selector */}
                           <div className="mb-6">
-                            <span className="text-[13px] text-[#8b8c8f] mb-3 block">选择比例</span>
+                            <span className="text-[13px] text-[#8b8c8f] mb-3 block">生成数量</span>
                             <div className="flex gap-2">
-                              {aspectRatios.map((ratio) => (
+                              {[1, 2, 4].map((count) => (
                                 <button
-                                  key={ratio.key}
-                                  onClick={() => setSelectedRatio(ratio.key)}
-                                  className={`flex flex-col items-center justify-center w-[56px] h-[64px] rounded-xl transition-colors ${
-                                    selectedRatio === ratio.key
-                                      ? 'bg-[#2d2f34] border border-[#00c8d4]'
-                                      : 'bg-transparent border border-transparent hover:bg-[rgba(255,255,255,0.04)]'
+                                  key={count}
+                                  onClick={() => setSelectedCount(count)}
+                                  className={`flex items-center justify-center h-[40px] w-[80px] rounded-xl text-[13px] font-medium transition-colors ${
+                                    selectedCount === count
+                                      ? 'bg-[#2d2f34] border border-[#00c8d4] text-[#00c8d4]'
+                                      : 'bg-transparent border border-[rgba(255,255,255,0.1)] hover:bg-[rgba(255,255,255,0.04)] text-[#8b8c8f]'
                                   }`}
                                 >
-                                  {ratio.icon ? (
-                                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                                      <path d="M5 5l10 10M15 5L5 15" stroke={selectedRatio === ratio.key ? '#00c8d4' : '#8b8c8f'} strokeWidth="1.5" strokeLinecap="round" />
-                                    </svg>
-                                  ) : (
-                                    <div className={`w-4 h-3 rounded-sm border ${selectedRatio === ratio.key ? 'border-[#00c8d4]' : 'border-[#8b8c8f]'}`} />
-                                  )}
-                                  <span className={`text-[10px] mt-1 ${selectedRatio === ratio.key ? 'text-[#00c8d4]' : 'text-[#8b8c8f]'}`}>
-                                    {ratio.label}
-                                  </span>
+                                  {count}张
                                 </button>
                               ))}
                             </div>
@@ -445,11 +611,13 @@ export default function GenerationComponent({ onGenerate, onUpload, className = 
                                         <button
                                           key={model.key}
                                           onClick={() => {
-                                            setSelectedModel(model.label);
+                                            setSelectedModel(model.name);
+                                            setSelectedModelKey(model.key);
+                                            localStorage.setItem('selectedModelKey', model.key);
                                             setModelDropdownOpen(false);
                                           }}
                                           className={`w-full px-4 py-3 flex items-center justify-between transition-colors ${
-                                            model.selected
+                                            model.key === selectedModelKey
                                               ? 'bg-[#2d2f34]'
                                               : 'hover:bg-[rgba(255,255,255,0.04)]'
                                           }`}
@@ -461,11 +629,11 @@ export default function GenerationComponent({ onGenerate, onUpload, className = 
                                               </svg>
                                             </div>
                                             <div className="text-left">
-                                              <div className="text-[14px] text-white font-medium">{model.label}</div>
-                                              <div className="text-[12px] text-[#8b8c8f]">{model.desc}</div>
+                                              <div className="text-[14px] text-white font-medium">{model.name}</div>
+                                              <div className="text-[12px] text-[#8b8c8f]">{model.description}</div>
                                             </div>
                                           </div>
-                                          {model.selected && (
+                                          {model.key === selectedModelKey && (
                                             <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
                                               <path d="M4 9l4 4 6-6" stroke="#00c8d4" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                                             </svg>
@@ -506,6 +674,7 @@ export default function GenerationComponent({ onGenerate, onUpload, className = 
                                           key={res.key}
                                           onClick={() => {
                                             setSelectedResolution(res.label);
+                                            localStorage.setItem('selectedResolution', res.label);
                                             setResolutionDropdownOpen(false);
                                           }}
                                           className={`w-full px-4 py-3 flex items-center justify-between transition-colors ${
@@ -538,113 +707,90 @@ export default function GenerationComponent({ onGenerate, onUpload, className = 
                     )}
                   </div>
 
-                  {/* Use Skills Button */}
+                  {/* Selected Ratio Display Button */}
                   <div className="relative" ref={skillsRef}>
                     <button
                       onClick={toggleSkills}
-                      className="flex items-center gap-1.5 h-[32px] px-3 rounded-full bg-transparent hover:bg-[rgba(255,255,255,0.06)] transition-colors relative"
+                      className="flex items-center gap-1.5 h-[32px] px-3 rounded-full bg-transparent hover:bg-[rgba(255,255,255,0.06)] transition-colors"
                     >
                       <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                        <path d="M11.5 2.5l2 2-6 6-3 1 1-3 6-6z" stroke="#6b6c70" strokeWidth="1.2" />
+                        <rect x="2" y="2" width="12" height="12" rx="2" stroke="#6b6c70" strokeWidth="1.2" />
                       </svg>
-                      <span className="text-[13px] text-[#b0b1b4]">使用技能</span>
-                      <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-[#00c8d4]" />
+                      <span className="text-[13px] text-[#b0b1b4]">{selectedRatio}</span>
                     </button>
 
                     {skillsDropdownOpen && (
-                      <div className={`absolute left-0 w-[360px] bg-[#25272c] rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.4)] border border-[rgba(255,255,255,0.06)] overflow-hidden z-50 ${
+                      <div className={`absolute left-0 w-[440px] bg-[#25272c] rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.4)] border border-[rgba(255,255,255,0.06)] z-50 ${
                         skillsDirection === 'up' ? 'bottom-full mb-2' : 'top-full mt-2'
                       }`}>
-                        <div className="p-4 border-b border-[rgba(255,255,255,0.06)]">
-                          <div className="flex items-center gap-2">
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                              <circle cx="7" cy="7" r="5" stroke="#8b8c8f" strokeWidth="1.2" />
-                              <path d="M11 11l3 3" stroke="#8b8c8f" strokeWidth="1.2" strokeLinecap="round" />
-                            </svg>
-                            <input
-                              type="text"
-                              placeholder="搜索技能"
-                              className="flex-1 bg-transparent text-[14px] text-white placeholder:text-[#8b8c8f] outline-none"
-                            />
+                        <div className="p-5">
+                          <span className="text-[16px] font-medium text-white mb-4 block">选择比例</span>
+                          <div className="flex gap-2 flex-wrap">
+                            {aspectRatios.map((ratio) => {
+                              const isSelected = selectedRatio === ratio.key;
+                              const [w, h] = ratio.key.split(':').map(Number);
+                              const aspectW = Math.min(w / h * 24, 32);
+                              const aspectH = Math.min(h / w * 24, 32);
+                              return (
+                                <button
+                                  key={ratio.key}
+                                  onClick={() => {
+                                    setSelectedRatio(ratio.key);
+                                    localStorage.setItem('selectedRatio', ratio.key);
+                                    setSkillsDropdownOpen(false);
+                                  }}
+                                  className={`flex flex-col items-center justify-center w-[64px] h-[72px] rounded-xl transition-colors ${
+                                    isSelected
+                                      ? 'bg-[#2d2f34] border border-[#00c8d4]'
+                                      : 'bg-transparent border border-transparent hover:bg-[rgba(255,255,255,0.04)]'
+                                  }`}
+                                >
+                                  <div
+                                    className={`rounded-sm border-2 ${isSelected ? 'border-[#00c8d4] bg-[#00c8d4]/10' : 'border-[#8b8c8f] bg-transparent'}`}
+                                    style={{
+                                      width: `${aspectW}px`,
+                                      height: `${aspectH}px`,
+                                    }}
+                                  />
+                                  <span className={`text-[11px] mt-1.5 ${isSelected ? 'text-[#00c8d4]' : 'text-[#8b8c8f]'}`}>
+                                    {ratio.label}
+                                  </span>
+                                </button>
+                              );
+                            })}
                           </div>
                         </div>
-                        <div className="py-2">
-                          {skills.map((skill, index) => (
-                            <button
-                              key={index}
-                              className="w-full px-4 py-3 flex items-start gap-3 hover:bg-[rgba(255,255,255,0.04)] transition-colors"
-                            >
-                              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" className="flex-shrink-0 mt-0.5">
-                                <path d="M14.5 3.5l2 2-7.5 7.5L5 14l1-4 7.5-7.5z" stroke="#8b8c8f" strokeWidth="1.2" />
-                              </svg>
-                              <div className="flex-1 text-left">
-                                <div className="flex items-center gap-2">
-                                  <span className="text-[14px] text-white font-medium">{skill.name}</span>
-                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#2d2f34] text-[#8b8c8f]">{skill.tag}</span>
-                                </div>
-                                <p className="text-[12px] text-[#8b8c8f] mt-1 leading-[18px]">{skill.desc}</p>
-                              </div>
-                            </button>
-                          ))}
-                        </div>
                       </div>
                     )}
                   </div>
 
-                  {/* @ Button */}
-                  <div className="relative" ref={atRef}>
-                    <button
-                      onClick={toggleAt}
-                      className="w-[32px] h-[32px] rounded-full flex items-center justify-center hover:bg-[rgba(255,255,255,0.06)] transition-colors relative"
-                    >
-                      <span className="text-[15px] text-[#b0b1b4]">@</span>
-                    </button>
-
-                    {atDropdownOpen && (
-                      <div className={`absolute left-0 w-[280px] bg-[#25272c] rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.4)] border border-[rgba(255,255,255,0.06)] overflow-hidden z-50 ${
-                        atDirection === 'up' ? 'bottom-full mb-2' : 'top-full mt-2'
-                      }`}>
-                        <div className="p-4">
-                          <span className="text-[14px] text-[#8b8c8f]">可能@的内容</span>
-                        </div>
-                        <div className="flex flex-col items-center py-8 px-4">
-                          <svg width="64" height="64" viewBox="0 0 64 64" fill="none" className="mb-4">
-                            <rect x="16" y="16" width="32" height="32" rx="8" stroke="url(#at-grad)" strokeWidth="2" />
-                            <path d="M32 28v8M28 32h8" stroke="#8b8c8f" strokeWidth="2" strokeLinecap="round" />
-                            <defs>
-                              <linearGradient id="at-grad" x1="16" y1="16" x2="48" y2="48">
-                                <stop stopColor="#00c8d4" />
-                                <stop offset="1" stopColor="#0088aa" />
-                              </linearGradient>
-                            </defs>
-                          </svg>
-                          <span className="text-[15px] text-[#8b8c8f] mb-6">你还没有创建过主体</span>
-                          <button className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#2d2f34] text-white text-[14px] hover:bg-[#35373c] transition-colors">
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                              <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                            </svg>
-                            创建主体
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
                 </div>
 
-                {/* Submit Button */}
-                <button
-                  onClick={handleGenerate}
-                  disabled={!inputValue.trim()}
-                  className={`w-[36px] h-[36px] rounded-full flex items-center justify-center transition-all ${
-                    inputValue.trim()
-                      ? 'bg-[#00c8d4] hover:bg-[#00b8c4]'
-                      : 'bg-[#3a3c42]'
-                  }`}
-                >
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                    <path d="M8 12V4M4 7l4-4 4 4" stroke={inputValue.trim() ? 'white' : '#6b6c70'} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </button>
+                {/* Submit / Stop Button */}
+                {isGenerating ? (
+                  <button
+                    onClick={onStop}
+                    className="w-[36px] h-[36px] rounded-full flex items-center justify-center transition-all bg-[#3a3c42] hover:bg-[rgba(255,255,255,0.12)]"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                      <rect x="3" y="3" width="8" height="8" rx="1.5" fill="#b0b1b4" />
+                    </svg>
+                  </button>
+                ) : (
+                  <button
+                    onClick={handleGenerate}
+                    disabled={!inputValue.trim()}
+                    className={`w-[36px] h-[36px] rounded-full flex items-center justify-center transition-all ${
+                      inputValue.trim()
+                        ? 'bg-[#00c8d4] hover:bg-[#00b8c4]'
+                        : 'bg-[#3a3c42]'
+                    }`}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                      <path d="M8 12V4M4 7l4-4 4 4" stroke={inputValue.trim() ? 'white' : '#6b6c70'} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -679,62 +825,7 @@ export default function GenerationComponent({ onGenerate, onUpload, className = 
       {/* Hero Text */}
       {showTitle && (
       <div className="flex items-center gap-1 mt-[48px] mb-[24px] relative">
-        <span className="text-[22px] font-medium text-white">开启你的</span>
-        
-        {/* Agent Mode Button (toggles dropdown) */}
-        <div className="relative" ref={modeRef}>
-          <button
-            onClick={() => {
-              setInputModeDropdownOpen(false);
-              setModeDropdownOpen(!modeDropdownOpen);
-            }}
-            className="flex items-center gap-1 text-[22px] font-medium text-[#00c8d4] cursor-pointer"
-          >
-            {selectedMode}
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" className={`transition-transform ${modeDropdownOpen ? 'rotate-180' : ''}`}>
-              <path d="M3 5l4 4 4-4" stroke="#00c8d4" strokeWidth="1.5" strokeLinecap="round" />
-            </svg>
-          </button>
-
-          {/* Dropdown appears below title, overlaying content */}
-          {modeDropdownOpen && (
-            <div className="absolute top-full left-0 mt-3 w-[280px] bg-[rgba(26,27,30,0.98)] rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.5)] border border-[rgba(255,255,255,0.06)] overflow-hidden z-50">
-              {creationTypes.map((item) => (
-                <button
-                  key={item.key}
-                  onClick={() => {
-                    setSelectedMode(item.label);
-                    setModeDropdownOpen(false);
-                  }}
-                  className={`w-full px-4 py-3 flex items-center gap-3 transition-colors ${
-                    item.selected
-                      ? 'bg-[rgba(0,200,212,0.08)]'
-                      : 'hover:bg-[rgba(255,255,255,0.04)]'
-                  }`}
-                >
-                  <div className="w-[36px] h-[36px] rounded-lg bg-[#2d2f34] flex items-center justify-center text-[18px]">
-                    {item.icon}
-                  </div>
-                  <div className="flex-1 text-left">
-                    <div className={`text-[14px] font-medium ${
-                      item.selected ? 'text-[#00c8d4]' : 'text-white'
-                    }`}>
-                      {item.label}
-                    </div>
-                    <div className="text-[12px] text-[#8b8c8f] mt-0.5">{item.desc}</div>
-                  </div>
-                  {item.selected && (
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                      <path d="M3 8l4 4 6-6" stroke="#00c8d4" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <span className="text-[22px] font-medium text-white">即刻造梦！</span>
+        <span className="text-[22px] font-medium text-white">嘿！我是口袋画匠小助手</span>
       </div>
       )}
 
@@ -745,7 +836,12 @@ export default function GenerationComponent({ onGenerate, onUpload, className = 
           <div className="flex gap-2 mb-3 flex-wrap">
             {uploadedImages.map((img, index) => (
               <div key={index} className="relative w-[56px] h-[56px] rounded-lg overflow-hidden">
-                <img src={img} alt={`uploaded-${index}`} className="w-full h-full object-cover" />
+                <img src={img.preview} alt={`uploaded-${index}`} className="w-full h-full object-cover" />
+                {!img.url && (
+                  <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                    <div className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin" />
+                  </div>
+                )}
                 <button
                   onClick={() => removeImage(index)}
                   className="absolute top-0.5 right-0.5 w-[16px] h-[16px] rounded-full bg-[rgba(0,0,0,0.6)] flex items-center justify-center"
@@ -763,6 +859,7 @@ export default function GenerationComponent({ onGenerate, onUpload, className = 
         <div className="flex items-start gap-4">
           {/* Upload Button (rotated square) */}
           <button
+            type="button"
             onClick={handleUploadClick}
             className="w-[56px] h-[70px] rounded-xl bg-[#3a3c42] flex items-center justify-center flex-shrink-0 hover:bg-[#45474e] transition-all -rotate-[15deg] hover:rotate-0"
           >
@@ -839,6 +936,66 @@ export default function GenerationComponent({ onGenerate, onUpload, className = 
               )}
             </div>
 
+            {/* Model Selection Button - shows current model from backend */}
+            <div className="relative" ref={modelRef}>
+              <button
+                onClick={toggleModel}
+                className="flex items-center gap-1.5 h-[32px] px-3 rounded-full bg-transparent hover:bg-[rgba(255,255,255,0.06)] transition-colors"
+              >
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                  <path d="M8 2l6 3v6l-6 3-6-3V5l6-3z" stroke="#6b6c70" strokeWidth="1.2" />
+                </svg>
+                <span className="text-[13px] text-[#b0b1b4]">{selectedModel || '选择模型'}</span>
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" className={`transition-transform ${modelDropdownOpen ? 'rotate-180' : ''}`}>
+                  <path d="M3 4.5l3 3 3-3" stroke="#6b6c70" strokeWidth="1.2" strokeLinecap="round" />
+                </svg>
+              </button>
+
+              {modelDropdownOpen && imageModels.length > 0 && (
+                <div className={`absolute left-0 w-[280px] bg-[#25272c] rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.4)] border border-[rgba(255,255,255,0.06)] overflow-hidden z-50 ${
+                  modelDirection === 'up' ? 'bottom-full mb-2' : 'top-full mt-2'
+                }`}>
+                  <div className="py-2 max-h-[300px] overflow-y-auto">
+                    {imageModels.map((model) => (
+                      <button
+                        key={model.key}
+                        onClick={() => {
+                          setSelectedModel(model.name);
+                          setSelectedModelKey(model.key);
+                          localStorage.setItem('selectedModelKey', model.key);
+                          setModelDropdownOpen(false);
+                        }}
+                        className={`w-full px-4 py-3 flex items-center justify-between transition-colors ${
+                          model.key === selectedModelKey
+                            ? 'bg-[#2d2f34]'
+                            : 'hover:bg-[rgba(255,255,255,0.04)]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-[32px] h-[32px] rounded-lg bg-[#35373c] flex items-center justify-center">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                              <path d="M8 2l6 3v6l-6 3-6-3V5l6-3z" fill="#00c8d4" />
+                            </svg>
+                          </div>
+                          <div className="text-left">
+                            <div className="text-[13px] text-white font-medium">{model.name}</div>
+                            {model.description && (
+                              <div className="text-[11px] text-[#8b8c8f] mt-0.5">{model.description}</div>
+                            )}
+                          </div>
+                        </div>
+                        {model.key === selectedModelKey && (
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                            <path d="M4 8l3 3 5-5" stroke="#00c8d4" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* Custom Button */}
             <div className="relative" ref={autoRef}>
               <button
@@ -870,30 +1027,21 @@ export default function GenerationComponent({ onGenerate, onUpload, className = 
                       </div>
                     </div>
 
-                    {/* Aspect Ratio */}
+                    {/* Count Selector */}
                     <div className="mb-6">
-                      <span className="text-[13px] text-[#8b8c8f] mb-3 block">选择比例</span>
+                      <span className="text-[13px] text-[#8b8c8f] mb-3 block">生成数量</span>
                       <div className="flex gap-2">
-                        {aspectRatios.map((ratio) => (
+                        {[1, 2, 4].map((count) => (
                           <button
-                            key={ratio.key}
-                            onClick={() => setSelectedRatio(ratio.key)}
-                            className={`flex flex-col items-center justify-center w-[56px] h-[64px] rounded-xl transition-colors ${
-                              selectedRatio === ratio.key
-                                ? 'bg-[#2d2f34] border border-[#00c8d4]'
-                                : 'bg-transparent border border-transparent hover:bg-[rgba(255,255,255,0.04)]'
+                            key={count}
+                            onClick={() => setSelectedCount(count)}
+                            className={`flex items-center justify-center h-[40px] w-[80px] rounded-xl text-[13px] font-medium transition-colors ${
+                              selectedCount === count
+                                ? 'bg-[#2d2f34] border border-[#00c8d4] text-[#00c8d4]'
+                                : 'bg-transparent border border-[rgba(255,255,255,0.1)] hover:bg-[rgba(255,255,255,0.04)] text-[#8b8c8f]'
                             }`}
                           >
-                            {ratio.icon ? (
-                              <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                                <path d="M5 5l10 10M15 5L5 15" stroke={selectedRatio === ratio.key ? '#00c8d4' : '#8b8c8f'} strokeWidth="1.5" strokeLinecap="round" />
-                              </svg>
-                            ) : (
-                              <div className={`w-4 h-3 rounded-sm border ${selectedRatio === ratio.key ? 'border-[#00c8d4]' : 'border-[#8b8c8f]'}`} />
-                            )}
-                            <span className={`text-[10px] mt-1 ${selectedRatio === ratio.key ? 'text-[#00c8d4]' : 'text-[#8b8c8f]'}`}>
-                              {ratio.label}
-                            </span>
+                            {count}张
                           </button>
                         ))}
                       </div>
@@ -927,11 +1075,13 @@ export default function GenerationComponent({ onGenerate, onUpload, className = 
                                   <button
                                     key={model.key}
                                     onClick={() => {
-                                      setSelectedModel(model.label);
+                                      setSelectedModel(model.name);
+                                      setSelectedModelKey(model.key);
+                                      localStorage.setItem('selectedModelKey', model.key);
                                       setModelDropdownOpen(false);
                                     }}
                                     className={`w-full px-4 py-3 flex items-center justify-between transition-colors ${
-                                      model.selected
+                                      model.key === selectedModelKey
                                         ? 'bg-[#2d2f34]'
                                         : 'hover:bg-[rgba(255,255,255,0.04)]'
                                     }`}
@@ -943,11 +1093,11 @@ export default function GenerationComponent({ onGenerate, onUpload, className = 
                                         </svg>
                                       </div>
                                       <div className="text-left">
-                                        <div className="text-[14px] text-white font-medium">{model.label}</div>
-                                        <div className="text-[12px] text-[#8b8c8f]">{model.desc}</div>
+                                        <div className="text-[14px] text-white font-medium">{model.name}</div>
+                                        <div className="text-[12px] text-[#8b8c8f]">{model.description}</div>
                                       </div>
                                     </div>
-                                    {model.selected && (
+                                    {model.key === selectedModelKey && (
                                       <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
                                         <path d="M4 9l4 4 6-6" stroke="#00c8d4" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                                       </svg>
@@ -988,6 +1138,7 @@ export default function GenerationComponent({ onGenerate, onUpload, className = 
                                     key={res.key}
                                     onClick={() => {
                                       setSelectedResolution(res.label);
+                                      localStorage.setItem('selectedResolution', res.label);
                                       setResolutionDropdownOpen(false);
                                     }}
                                     className={`w-full px-4 py-3 flex items-center justify-between transition-colors ${
@@ -1020,116 +1171,90 @@ export default function GenerationComponent({ onGenerate, onUpload, className = 
               )}
             </div>
 
-            {/* Use Skills Button */}
+            {/* Selected Ratio Display Button */}
             <div className="relative" ref={skillsRef}>
               <button
                 onClick={toggleSkills}
-                className="flex items-center gap-1.5 h-[32px] px-3 rounded-full bg-transparent hover:bg-[rgba(255,255,255,0.06)] transition-colors relative"
+                className="flex items-center gap-1.5 h-[32px] px-3 rounded-full bg-transparent hover:bg-[rgba(255,255,255,0.06)] transition-colors"
               >
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                  <path d="M11.5 2.5l2 2-6 6-3 1 1-3 6-6z" stroke="#6b6c70" strokeWidth="1.2" />
+                  <rect x="2" y="2" width="12" height="12" rx="2" stroke="#6b6c70" strokeWidth="1.2" />
                 </svg>
-                <span className="text-[13px] text-[#b0b1b4]">使用技能</span>
-                <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-[#00c8d4]" />
+                <span className="text-[13px] text-[#b0b1b4]">{selectedRatio}</span>
               </button>
 
               {skillsDropdownOpen && (
-                <div className={`absolute left-0 w-[360px] bg-[#25272c] rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.4)] border border-[rgba(255,255,255,0.06)] overflow-hidden z-50 ${
+                <div className={`absolute left-0 w-[440px] bg-[#25272c] rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.4)] border border-[rgba(255,255,255,0.06)] z-50 ${
                   skillsDirection === 'up' ? 'bottom-full mb-2' : 'top-full mt-2'
                 }`}>
-                  {/* Search */}
-                  <div className="p-4 border-b border-[rgba(255,255,255,0.06)]">
-                    <div className="flex items-center gap-2">
-                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                        <circle cx="7" cy="7" r="5" stroke="#8b8c8f" strokeWidth="1.2" />
-                        <path d="M11 11l3 3" stroke="#8b8c8f" strokeWidth="1.2" strokeLinecap="round" />
-                      </svg>
-                      <input
-                        type="text"
-                        placeholder="搜索技能"
-                        className="flex-1 bg-transparent text-[14px] text-white placeholder:text-[#8b8c8f] outline-none"
-                      />
+                  <div className="p-5">
+                    <span className="text-[16px] font-medium text-white mb-4 block">选择比例</span>
+                    <div className="flex gap-2 flex-wrap">
+                      {aspectRatios.map((ratio) => {
+                        const isSelected = selectedRatio === ratio.key;
+                        const [w, h] = ratio.key.split(':').map(Number);
+                        const aspectW = Math.min(w / h * 24, 32);
+                        const aspectH = Math.min(h / w * 24, 32);
+                        return (
+                          <button
+                            key={ratio.key}
+                            onClick={() => {
+                              setSelectedRatio(ratio.key);
+                              localStorage.setItem('selectedRatio', ratio.key);
+                              setSkillsDropdownOpen(false);
+                            }}
+                            className={`flex flex-col items-center justify-center w-[64px] h-[72px] rounded-xl transition-colors ${
+                              isSelected
+                                ? 'bg-[#2d2f34] border border-[#00c8d4]'
+                                : 'bg-transparent border border-transparent hover:bg-[rgba(255,255,255,0.04)]'
+                            }`}
+                          >
+                            <div
+                              className={`rounded-sm border-2 ${isSelected ? 'border-[#00c8d4] bg-[#00c8d4]/10' : 'border-[#8b8c8f] bg-transparent'}`}
+                              style={{
+                                width: `${aspectW}px`,
+                                height: `${aspectH}px`,
+                              }}
+                            />
+                            <span className={`text-[11px] mt-1.5 ${isSelected ? 'text-[#00c8d4]' : 'text-[#8b8c8f]'}`}>
+                              {ratio.label}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
-
-                  {/* Skills List */}
-                  <div className="py-2">
-                    {skills.map((skill, index) => (
-                      <button
-                        key={index}
-                        className="w-full px-4 py-3 flex items-start gap-3 hover:bg-[rgba(255,255,255,0.04)] transition-colors"
-                      >
-                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" className="flex-shrink-0 mt-0.5">
-                          <path d="M14.5 3.5l2 2-7.5 7.5L5 14l1-4 7.5-7.5z" stroke="#8b8c8f" strokeWidth="1.2" />
-                        </svg>
-                        <div className="flex-1 text-left">
-                          <div className="flex items-center gap-2">
-                            <span className="text-[14px] text-white font-medium">{skill.name}</span>
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#2d2f34] text-[#8b8c8f]">{skill.tag}</span>
-                          </div>
-                          <p className="text-[12px] text-[#8b8c8f] mt-1 leading-[18px]">{skill.desc}</p>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
                 </div>
               )}
             </div>
 
-            {/* @ Button */}
-            <div className="relative" ref={atRef}>
-              <button
-                onClick={toggleAt}
-                className="w-[32px] h-[32px] rounded-full flex items-center justify-center hover:bg-[rgba(255,255,255,0.06)] transition-colors relative"
-              >
-                <span className="text-[15px] text-[#b0b1b4]">@</span>
-              </button>
-
-              {atDropdownOpen && (
-                <div className={`absolute left-0 w-[280px] bg-[#25272c] rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.4)] border border-[rgba(255,255,255,0.06)] overflow-hidden z-50 ${
-                  atDirection === 'up' ? 'bottom-full mb-2' : 'top-full mt-2'
-                }`}>
-                  <div className="p-4">
-                    <span className="text-[14px] text-[#8b8c8f]">可能@的内容</span>
-                  </div>
-                  <div className="flex flex-col items-center py-8 px-4">
-                    <svg width="64" height="64" viewBox="0 0 64 64" fill="none" className="mb-4">
-                      <rect x="16" y="16" width="32" height="32" rx="8" stroke="url(#at-grad)" strokeWidth="2" />
-                      <path d="M32 28v8M28 32h8" stroke="#8b8c8f" strokeWidth="2" strokeLinecap="round" />
-                      <defs>
-                        <linearGradient id="at-grad" x1="16" y1="16" x2="48" y2="48">
-                          <stop stopColor="#00c8d4" />
-                          <stop offset="1" stopColor="#0088aa" />
-                        </linearGradient>
-                      </defs>
-                    </svg>
-                    <span className="text-[15px] text-[#8b8c8f] mb-6">你还没有创建过主体</span>
-                    <button className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#2d2f34] text-white text-[14px] hover:bg-[#35373c] transition-colors">
-                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                        <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                      </svg>
-                      创建主体
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
           </div>
 
-          {/* Submit Button */}
-          <button
-            onClick={handleGenerate}
-            disabled={!inputValue.trim()}
-            className={`w-[36px] h-[36px] rounded-full flex items-center justify-center transition-all ${
-              inputValue.trim()
-                ? 'bg-[#00c8d4] hover:bg-[#00b8c4]'
-                : 'bg-[#3a3c42]'
-            }`}
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-              <path d="M8 12V4M4 7l4-4 4 4" stroke={inputValue.trim() ? 'white' : '#6b6c70'} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
+          {/* Submit / Stop Button */}
+          {isGenerating ? (
+            <button
+              onClick={onStop}
+              className="w-[36px] h-[36px] rounded-full flex items-center justify-center transition-all bg-[#3a3c42] hover:bg-[rgba(255,255,255,0.12)]"
+            >
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <rect x="3" y="3" width="8" height="8" rx="1.5" fill="#b0b1b4" />
+              </svg>
+            </button>
+          ) : (
+            <button
+              onClick={handleGenerate}
+              disabled={!inputValue.trim()}
+              className={`w-[36px] h-[36px] rounded-full flex items-center justify-center transition-all ${
+                inputValue.trim()
+                  ? 'bg-[#00c8d4] hover:bg-[#00b8c4]'
+                  : 'bg-[#3a3c42]'
+              }`}
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path d="M8 12V4M4 7l4-4 4 4" stroke={inputValue.trim() ? 'white' : '#6b6c70'} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -2,28 +2,82 @@
 
 import { useState } from 'react';
 
-interface HistoryPanelProps {
-  onCollapse?: () => void;
-  onNewChat?: () => void;
-  onCreationClick?: () => void;
-  activeSubTab?: 'newChat' | 'creation';
+interface Message {
+  id: string;
+  role: 'user' | 'assistant';
+  prompt?: string;
+  images?: string[];
+  model?: string;
 }
 
 interface HistoryItem {
   id: string;
   title: string;
   color: string;
+  timestamp: number;
+  messages?: Message[];
 }
 
-const historyItems: HistoryItem[] = [
-  { id: '1', title: '生成绿色氛围图纯色背景', color: '#4CAF50' },
-  { id: '2', title: '用户输入香榭信息', color: '#8B6914' },
-  { id: '3', title: '3D墙壁动画设定要求', color: '#2196F3' },
-  { id: '4', title: '参考图片生成积存金空态', color: '#FF9800' },
-];
+interface HistoryPanelProps {
+  onCollapse?: () => void;
+  onNewChat?: () => void;
+  onCreationClick?: () => void;
+  activeSubTab?: 'newChat' | 'creation';
+  conversations?: HistoryItem[];
+  onSelectConversation?: (id: string) => void;
+  onDeleteConversation?: (id: string) => void;
+  currentConversationId?: string;
+}
 
-export default function HistoryPanel({ onCollapse, onNewChat, onCreationClick, activeSubTab = 'newChat' }: HistoryPanelProps) {
+export default function HistoryPanel({
+  onCollapse,
+  onNewChat,
+  onCreationClick,
+  activeSubTab = 'newChat',
+  conversations = [],
+  onSelectConversation,
+  onDeleteConversation,
+  currentConversationId,
+}: HistoryPanelProps) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+
+  const filteredItems = conversations
+    .filter(item =>
+      searchQuery === '' || item.title.toLowerCase().includes(searchQuery.toLowerCase())
+    )
+    .sort((a, b) => b.timestamp - a.timestamp);
+
+  const getLatestImageUrl = (item: HistoryItem): string | null => {
+    if (item.messages && item.messages.length > 0) {
+      // 从后往前查找最新的有图片的助手消息
+      for (let i = item.messages.length - 1; i >= 0; i--) {
+        const msg = item.messages[i];
+        if (msg.role === 'assistant' && msg.images && msg.images.length > 0) {
+          // 返回该消息中的最后一张图片
+          return msg.images[msg.images.length - 1];
+        }
+      }
+    }
+    return null;
+  };
+
+  const handleDeleteClick = (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    e.preventDefault();
+    setDeleteConfirmId(id);
+  };
+
+  const handleConfirmDelete = () => {
+    if (deleteConfirmId) {
+      onDeleteConversation?.(deleteConfirmId);
+      setDeleteConfirmId(null);
+    }
+  };
+
+  const handleCancelDelete = () => {
+    setDeleteConfirmId(null);
+  };
 
   return (
     <div
@@ -39,7 +93,7 @@ export default function HistoryPanel({ onCollapse, onNewChat, onCreationClick, a
       <div className="flex items-center justify-between px-3 pt-3 pb-2">
         <div className="flex items-center gap-1.5 px-3 h-[32px] rounded-lg bg-[rgba(255,255,255,0.06)]">
           <span className="text-[13px] text-[#b0b1b4]">
-            {activeSubTab === 'newChat' ? '新对话' : '默认创作'}
+            {activeSubTab === 'newChat' ? '创作对话' : '默认创作'}
           </span>
           <div className="w-[1px] h-[12px] bg-[rgba(255,255,255,0.1)]" />
           <button
@@ -70,25 +124,7 @@ export default function HistoryPanel({ onCollapse, onNewChat, onCreationClick, a
             <path d="M3 3h8v6H3z" stroke="currentColor" strokeWidth="1.2" />
             <path d="M5 5h4M5 7h2" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
           </svg>
-          新对话
-        </button>
-      </div>
-
-      <div className="px-3 pb-3">
-        {/* Default Creation */}
-        <button
-          onClick={onCreationClick}
-          className={`w-full h-[36px] flex items-center gap-2 px-3 rounded-xl transition-colors text-[13px] ${
-            activeSubTab === 'creation'
-              ? 'bg-[rgba(0,200,212,0.14)] text-[#00c8d4]'
-              : 'bg-[rgba(0,200,212,0.08)] hover:bg-[rgba(0,200,212,0.14)] text-[#00c8d4]'
-          }`}
-        >
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-            <circle cx="7" cy="7" r="5" stroke="currentColor" strokeWidth="1.2" />
-            <path d="M5 7l1.5 1.5L9 5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          默认创作
+          新建创作
         </button>
       </div>
 
@@ -111,32 +147,101 @@ export default function HistoryPanel({ onCollapse, onNewChat, onCreationClick, a
 
       {/* Section Title */}
       <div className="px-4 pt-2 pb-1">
-        <span className="text-[11px] text-[#6b6c70]">最近</span>
+        <span className="text-[11px] text-[#6b6c70]">历史对话</span>
       </div>
 
       {/* History List */}
       <div className="flex-1 overflow-y-auto px-2 pb-3">
-        {historyItems.map((item) => (
-          <button
-            key={item.id}
-            className="w-full flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-[rgba(255,255,255,0.06)] transition-colors text-left group mb-0.5"
-          >
-            {/* Thumbnail */}
+        {filteredItems.length === 0 && (
+          <div className="flex flex-col items-center justify-center py-10">
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none" className="mb-3">
+              <circle cx="16" cy="16" r="10" stroke="#6b6c70" strokeWidth="1.5" />
+              <path d="M16 10v6l4 2" stroke="#6b6c70" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
+            <span className="text-[12px] text-[#6b6c70]">暂无历史对话</span>
+          </div>
+        )}
+        {filteredItems.map((item) => {
+          const latestImageUrl = getLatestImageUrl(item);
+          const isActive = currentConversationId === item.id;
+          const isDeleting = deleteConfirmId === item.id;
+
+          return (
             <div
-              className="w-[40px] h-[40px] rounded-xl flex-shrink-0 flex items-center justify-center"
-              style={{ background: `${item.color}18` }}
+              key={item.id}
+              className={`relative w-full flex items-center gap-3 px-3 py-2 rounded-xl transition-colors text-left group mb-0.5 ${
+                isActive
+                  ? 'bg-[rgba(255,255,255,0.1)]'
+                  : 'hover:bg-[rgba(255,255,255,0.06)]'
+              }`}
             >
-              <div
-                className="w-[22px] h-[22px] rounded-lg"
-                style={{ background: `${item.color}30` }}
-              />
+              {/* Thumbnail - latest generated image or color placeholder */}
+              <button
+                onClick={() => !isDeleting && onSelectConversation?.(item.id)}
+                disabled={isDeleting}
+                className="flex items-center gap-3 flex-1 min-w-0"
+              >
+                <div
+                  className="w-[40px] h-[40px] rounded-xl flex-shrink-0 overflow-hidden"
+                  style={latestImageUrl ? {} : { background: `${item.color}18` }}
+                >
+                  {latestImageUrl ? (
+                    <img
+                      src={latestImageUrl}
+                      alt={item.title}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div
+                      className="w-full h-full flex items-center justify-center"
+                      style={{ background: `${item.color}30` }}
+                    />
+                  )}
+                </div>
+                {/* Title */}
+                <span className={`text-[13px] leading-[18px] line-clamp-2 flex-1 text-left ${
+                  isActive ? 'text-white' : 'text-[#b0b1b4] group-hover:text-white'
+                }`}>
+                  {item.title}
+                </span>
+              </button>
+              
+              {/* Delete Button */}
+              <button
+                onClick={(e) => handleDeleteClick(e, item.id)}
+                className="absolute top-2 right-2 w-5 h-5 flex items-center justify-center rounded opacity-0 group-hover:opacity-100 hover:bg-[rgba(255,255,255,0.12)] transition-all"
+                title="删除对话"
+              >
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                  <path d="M2 2l8 8M10 2l-8 8" stroke="#8b8c8f" strokeWidth="1.2" strokeLinecap="round" />
+                </svg>
+              </button>
+
+              {/* Delete Confirmation Dialog */}
+              {isDeleting && (
+                <div className="absolute inset-0 z-10 flex items-center justify-center bg-[rgba(0,0,0,0.6)] rounded-xl backdrop-blur-[2px]">
+                  <div className="bg-[#2a2a2e] rounded-lg p-3 mx-2 shadow-lg border border-[rgba(255,255,255,0.08)]">
+                    <p className="text-[12px] text-white mb-2.5">确认删除该对话？</p>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={handleCancelDelete}
+                        className="flex-1 h-7 rounded-lg text-[12px] bg-[rgba(255,255,255,0.06)] text-[#b0b1b4] hover:bg-[rgba(255,255,255,0.1)] transition-colors"
+                      >
+                        取消
+                      </button>
+                      <button
+                        onClick={handleConfirmDelete}
+                        className="flex-1 h-7 rounded-lg text-[12px] bg-[#ef4444] text-white hover:bg-[#dc2626] transition-colors"
+                      >
+                        删除
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
-            {/* Title */}
-            <span className="text-[13px] text-[#b0b1b4] leading-[18px] line-clamp-2 group-hover:text-white transition-colors flex-1">
-              {item.title}
-            </span>
-          </button>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

@@ -5,6 +5,8 @@ const config: Config = {
     './pages/**/*.{js,ts,jsx,tsx,mdx}',
     './components/**/*.{js,ts,jsx,tsx,mdx}',
     './app/**/*.{js,ts,jsx,tsx,mdx}',
+    './连接器/**/*.{js,ts,jsx,tsx,mdx}',
+    './压缩tab/**/*.{js,ts,jsx,tsx,mdx}',
   ],
   theme: {
     extend: {

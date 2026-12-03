@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "即梦AI - 一站式AI创作平台",
-  description: "即梦AI创意工具平台 - Agent模式创作",
+  title: "口袋画匠AI - 心中有想法，口袋有画匠",
+  description: "口袋画匠AI - 心中有想法，口袋有画匠",
 };
 
 export default function RootLayout({

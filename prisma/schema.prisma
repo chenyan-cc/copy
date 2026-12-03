@@ -1,0 +1,138 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// 用户模型
+model User {
+  id            String      @id @default(cuid())
+  username      String      @unique
+  email         String      @unique
+  password      String
+  role          Role        @default(USER)
+  avatar        String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  generations   Generation[]
+  files         File[]
+  logs          Log[]
+
+  @@map("users")
+}
+
+// 生成记录模型
+model Generation {
+  id          String        @id @default(cuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        GenerationType
+  prompt      String
+  result      String?
+  status      GenerationStatus @default(PENDING)
+  parameters  Json?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@map("generations")
+}
+
+// 文件模型
+model File {
+  id          String      @id @default(cuid())
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  filename    String
+  originalName String
+  path        String
+  size        Int
+  mimeType    String
+  type        FileType
+  createdAt   DateTime    @default(now())
+
+  @@map("files")
+}
+
+// 日志模型
+model Log {
+  id          String      @id @default(cuid())
+  userId      String?
+  user        User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action      String
+  module      String
+  description String
+  ip          String?
+  userAgent   String?
+  level       LogLevel    @default(INFO)
+  createdAt   DateTime    @default(now())
+
+  @@map("logs")
+}
+
+// 枚举定义
+enum Role {
+  USER
+  ADMIN
+}
+
+enum GenerationType {
+  IMAGE
+  VIDEO
+  TEXT
+}
+
+enum GenerationStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum FileType {
+  IMAGE
+  VIDEO
+  DOCUMENT
+  OTHER
+}
+
+enum LogLevel {
+  INFO
+  WARNING
+  ERROR
+  DEBUG
+}
+
+model ModelConfig {
+  id          String      @id @default(cuid())
+  name        String
+  key         String      @unique
+  description String?
+  category    String      @default("image")
+  order       Int         @default(0)
+  enabled     Boolean     @default(true)
+  apiKey      String?
+  apiUrl      String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@map("model_configs")
+}
+
+// 共享收藏图片模型（管理员收藏，所有用户可见）
+model CollectedImage {
+  id          String      @id @default(cuid())
+  url         String
+  title       String
+  prompt      String
+  model       String      @default("即梦4.0")
+  ratio       String      @default("3:4")
+  createdBy   String      // 创建者ID（管理员）
+  createdAt   DateTime    @default(now())
+
+  @@map("collected_images")
+}

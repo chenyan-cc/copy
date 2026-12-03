@@ -43,3 +43,10 @@ next-env.d.ts
 
 # playwright mcp
 .playwright-mcp/
+
+# Local data and model cache
+*.db
+*.db-*
+.models/
+.venv/
+__pycache__/
